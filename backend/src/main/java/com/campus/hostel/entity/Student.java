@@ -25,7 +25,12 @@ public class Student {
     @Column(name = "guardian_phone", length = 20)
     private String guardianPhone;
 
-    @Column(name = "hostel_no", length = 30, nullable = false)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "residence_type", length = 20, nullable = false)
+    @Builder.Default
+    private ResidenceType residenceType = ResidenceType.HOSTELLER;
+
+    @Column(name = "hostel_no", length = 30)
     private String hostelNo;
 
     @Column(name = "room_no", length = 20)
@@ -38,10 +43,10 @@ public class Student {
     @Builder.Default
     private int lateStrikeCount = 0;
 
-    @Column(name = "is_blocked", nullable = false)
+    @Column(name = "is_flagged", nullable = false)
     @Builder.Default
-    private boolean blocked = false;
+    private boolean flagged = false;
 
-    @Column(name = "block_reason", columnDefinition = "TEXT")
-    private String blockReason;
+    @Column(name = "flag_reason", columnDefinition = "TEXT")
+    private String flagReason;
 }

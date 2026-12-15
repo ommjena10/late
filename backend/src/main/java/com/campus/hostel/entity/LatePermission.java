@@ -42,6 +42,9 @@ public class LatePermission {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String reason;
 
+    @Column(name = "student_note", columnDefinition = "TEXT")
+    private String studentNote;
+
     @Enumerated(EnumType.STRING)
     @Column(length = 20, nullable = false)
     @Builder.Default
