@@ -8,7 +8,7 @@ Backend foundation (Spring Boot + PostgreSQL on Neon) for the Hostel Management 
 - **Neon PostgreSQL Schema** in [schema.sql](database/schema.sql)
 - **JPA Entity Models & Enums** in `backend/src/main/java/com/campus/hostel/entity/`:
   - `Student` — Student ID/barcode (`regd_no`), `residence_type` (`HOSTELLER` / `DAY_SCHOLAR`), hostel, room, department, strike count, flag status (`is_flagged` / `flag_reason` when > 5 late entries/year)
-  - `AppUser` — Staff accounts with RBAC roles (`SUPER_ADMIN`, `STUDENT_AFFAIRS`, `HOSTEL_WARDEN`, `STUDENT_COORDINATOR`, `GATE_GUARD`), coordinator `club_name` & approval status
+  - `AppUser` — Staff & student accounts with RBAC roles (`SUPER_ADMIN`, `STUDENT_AFFAIRS`, `HOSTEL_WARDEN`, `STUDENT_COORDINATOR`, `GATE_GUARD`, `STUDENT`), coordinator `club_name` & approval status
   - `Hostel` — Hostel blocks (`hostel_no`, `hostel_type`, `curfew_time` defaulting to `21:05:00`)
   - `LatePermission` — Student late-entry requests (with `student_note`) and coordinator/faculty approvals
   - `GateLog` — Gate scan records (`APPROVED_LATE`, `UNAPPROVED_LATE`, `REJECTED_DAY_SCHOLAR`) and warden review notes

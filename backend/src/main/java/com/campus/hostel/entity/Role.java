@@ -5,5 +5,6 @@ public enum Role {
     STUDENT_AFFAIRS,
     HOSTEL_WARDEN,
     STUDENT_COORDINATOR,
-    GATE_GUARD
+    GATE_GUARD,
+    STUDENT
 }

@@ -35,6 +35,9 @@ public class AppUser {
     @Column(name = "assigned_hostel_no", length = 30)
     private String assignedHostelNo;
 
+    @Column(name = "regd_no", length = 40, unique = true)
+    private String regdNo;
+
     @Column(name = "club_name", length = 120)
     private String clubName;
 

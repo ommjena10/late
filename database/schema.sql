@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS hostels (
     curfew_time TIME NOT NULL DEFAULT '21:05:00'
 );
 
--- 2. Staff & App Users (5 RBAC roles + Coordinator club & approval workflow)
+-- 2. Staff & App Users (6 RBAC roles + Coordinator club & approval workflow)
 CREATE TABLE IF NOT EXISTS app_users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name VARCHAR(120) NOT NULL,
@@ -24,10 +24,12 @@ CREATE TABLE IF NOT EXISTS app_users (
             'STUDENT_AFFAIRS',
             'HOSTEL_WARDEN',
             'STUDENT_COORDINATOR',
-            'GATE_GUARD'
+            'GATE_GUARD',
+            'STUDENT'
         )
     ),
     assigned_hostel_no VARCHAR(30),
+    regd_no VARCHAR(40) UNIQUE,
     club_name VARCHAR(120),                      -- For STUDENT_COORDINATOR
     approval_status VARCHAR(20) NOT NULL DEFAULT 'APPROVED' CHECK (
         approval_status IN ('PENDING', 'APPROVED', 'REJECTED')
