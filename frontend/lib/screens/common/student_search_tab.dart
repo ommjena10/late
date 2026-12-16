@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/models.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/fit_page.dart';
 import 'student_search_view.dart';
 
 /// Student search as a bottom-bar tab. Wardens search their hostel; guards also record entry and exit by hand.
@@ -19,24 +20,26 @@ class StudentSearchTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      bottom: false,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-        children: [
-          const Text(
-            'Students',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+    return FitPage(
+      children: [
+        const Text(
+          'Students',
+          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          hostel ?? user.hostel,
+          style: const TextStyle(fontSize: 13, color: AppColors.inkMuted),
+        ),
+        const SizedBox(height: 14),
+        Expanded(
+          child: StudentSearchView(
+            user: user,
+            hostel: hostel ?? user.hostel,
+            guardMode: guardMode,
           ),
-          const SizedBox(height: 4),
-          Text(
-            hostel ?? user.hostel,
-            style: const TextStyle(fontSize: 13, color: AppColors.inkMuted),
-          ),
-          const SizedBox(height: 16),
-          StudentSearchView(user: user, hostel: hostel ?? user.hostel, guardMode: guardMode),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

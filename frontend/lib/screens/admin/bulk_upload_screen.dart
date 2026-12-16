@@ -7,8 +7,14 @@ import '../../models/models.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_widgets.dart';
 import '../../widgets/common.dart';
+import '../../widgets/fit_page.dart';
+import '../../widgets/paged_list.dart';
 
-final _csvGroup = XTypeGroup(label: 'CSV', extensions: ['csv'], mimeTypes: ['text/csv']);
+final _csvGroup = XTypeGroup(
+  label: 'CSV',
+  extensions: ['csv'],
+  mimeTypes: ['text/csv'],
+);
 
 /// Bulk student upload as a tab (Faculty).
 class BulkUploadTab extends StatelessWidget {
@@ -18,19 +24,15 @@ class BulkUploadTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      bottom: false,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-        children: [
-          const Text(
-            'Bulk upload',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 16),
-          BulkUploadBody(user: user),
-        ],
-      ),
+    return FitScrollPage(
+      children: [
+        const Text(
+          'Bulk upload',
+          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 16),
+        BulkUploadBody(user: user),
+      ],
     );
   }
 }
@@ -94,7 +96,11 @@ class _BulkUploadBodyState extends State<BulkUploadBody> {
     final blocks = {for (final h in appStore.hostels) h.name: h.block};
     final codes = {for (final u in appStore.users) u.code};
     setState(() {
-      _parsed = parseStudentCsv(_csv, hostelBlocks: blocks, existingCodes: codes);
+      _parsed = parseStudentCsv(
+        _csv,
+        hostelBlocks: blocks,
+        existingCodes: codes,
+      );
       _report = null;
     });
   }
@@ -134,7 +140,10 @@ class _BulkUploadBodyState extends State<BulkUploadBody> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Failed rows CSV'),
         content: SingleChildScrollView(
-          child: SelectableText(csv, style: const TextStyle(fontSize: 12, height: 1.4)),
+          child: SelectableText(
+            csv,
+            style: const TextStyle(fontSize: 12, height: 1.4),
+          ),
         ),
         actions: [
           TextButton(
@@ -171,12 +180,19 @@ class _BulkUploadBodyState extends State<BulkUploadBody> {
     return ListenableBuilder(
       listenable: appStore,
       builder: (context, child) {
-        final allowed = appStore.hasPermission(widget.user, AppPermission.uploadStudents);
+        final allowed = appStore.hasPermission(
+          widget.user,
+          AppPermission.uploadStudents,
+        );
         if (!allowed) {
           return const AppCard(
             child: Text(
               'You need the "Upload student CSV" permission. Ask a Super Admin to grant it.',
-              style: TextStyle(fontSize: 14, height: 1.4, color: AppColors.inkMuted),
+              style: TextStyle(
+                fontSize: 14,
+                height: 1.4,
+                color: AppColors.inkMuted,
+              ),
             ),
           );
         }
@@ -193,7 +209,11 @@ class _BulkUploadBodyState extends State<BulkUploadBody> {
                 'Columns: Student Name, Registration Number, Email/Phone, Hostel Name, Block, '
                 'Room Number, Branch/Department, Year/Semester. Each row is checked for duplicate '
                 'registration numbers, missing fields, unknown hostels and invalid contacts.',
-                style: TextStyle(fontSize: 13, height: 1.5, color: AppColors.inkMuted),
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.5,
+                  color: AppColors.inkMuted,
+                ),
               ),
             ),
             const SizedBox(height: 14),
@@ -218,19 +238,28 @@ class _BulkUploadBodyState extends State<BulkUploadBody> {
             ),
             Align(
               alignment: Alignment.centerRight,
-              child: TextButton(onPressed: _showTemplate, child: const Text('Show template')),
+              child: TextButton(
+                onPressed: _showTemplate,
+                child: const Text('Show template'),
+              ),
             ),
             if (_fileName != null) ...[
               const SizedBox(height: 6),
               AppCard(
                 child: Row(
                   children: [
-                    const Icon(Icons.insert_drive_file_outlined, color: AppColors.primary),
+                    const Icon(
+                      Icons.insert_drive_file_outlined,
+                      color: AppColors.primary,
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         '$_fileName · $lines row${lines == 1 ? '' : 's'}',
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
@@ -248,7 +277,12 @@ class _BulkUploadBodyState extends State<BulkUploadBody> {
               AppCard(
                 child: Row(
                   children: [
-                    Expanded(child: StatCard(value: '${parsed.totalRows}', label: 'Rows read')),
+                    Expanded(
+                      child: StatCard(
+                        value: '${parsed.totalRows}',
+                        label: 'Rows read',
+                      ),
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: StatCard(
@@ -274,12 +308,14 @@ class _BulkUploadBodyState extends State<BulkUploadBody> {
                 const SizedBox(height: 16),
                 const SectionTitle('Rows with problems'),
                 const SizedBox(height: 10),
-                LoadMoreList<ImportIssue>(
-                  items: parsed.issues,
-                  pageSize: 20,
-                  gap: 8,
-                  emptyMessage: 'No problems found.',
-                  itemBuilder: (context, issue) => _IssueTile(issue: issue),
+                SizedBox(
+                  height: 240,
+                  child: PagedList<ImportIssue>(
+                    items: parsed.issues,
+                    rowHeight: 84,
+                    emptyMessage: 'No problems found.',
+                    itemBuilder: (context, issue) => _IssueTile(issue: issue),
+                  ),
                 ),
               ],
               const SizedBox(height: 16),
@@ -296,11 +332,15 @@ class _BulkUploadBodyState extends State<BulkUploadBody> {
                 const SizedBox(height: 8),
                 Text(
                   'Importing in batches of 500 · ${(_progress * 100).round()}%',
-                  style: const TextStyle(fontSize: 12, color: AppColors.inkMuted),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.inkMuted,
+                  ),
                 ),
               ] else
                 PrimaryButton(
-                  label: 'Import ${parsed.valid.length} valid student${parsed.valid.length == 1 ? '' : 's'}',
+                  label:
+                      'Import ${parsed.valid.length} valid student${parsed.valid.length == 1 ? '' : 's'}',
                   icon: Icons.cloud_upload_outlined,
                   onPressed: parsed.valid.isEmpty ? null : _import,
                 ),
@@ -313,17 +353,28 @@ class _BulkUploadBodyState extends State<BulkUploadBody> {
                   children: [
                     const Text(
                       'Upload report',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     const SizedBox(height: 10),
                     Text(
                       'Imported: ${report.imported}',
-                      style: const TextStyle(fontSize: 14, color: AppColors.success, fontWeight: FontWeight.w600),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: AppColors.success,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       'Failed at import: ${report.failed}',
-                      style: const TextStyle(fontSize: 14, color: AppColors.danger, fontWeight: FontWeight.w600),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: AppColors.danger,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ],
                 ),
@@ -338,11 +389,14 @@ class _BulkUploadBodyState extends State<BulkUploadBody> {
                   ),
                   const SizedBox(height: 12),
                 ],
-                LoadMoreList<ImportIssue>(
-                  items: report.issues,
-                  pageSize: 20,
-                  gap: 8,
-                  itemBuilder: (context, issue) => _IssueTile(issue: issue),
+                SizedBox(
+                  height: 240,
+                  child: PagedList<ImportIssue>(
+                    items: report.issues,
+                    rowHeight: 84,
+                    emptyMessage: 'No problems found.',
+                    itemBuilder: (context, issue) => _IssueTile(issue: issue),
+                  ),
                 ),
               ],
             ],
@@ -367,7 +421,11 @@ class _IssueTile extends StatelessWidget {
         children: [
           Text(
             issue.row == 0 ? 'File' : 'Line ${issue.row}',
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.danger),
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: AppColors.danger,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(

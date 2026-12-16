@@ -6,10 +6,14 @@ import '../../models/models.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_widgets.dart';
 import '../../widgets/common.dart';
+import '../../widgets/fit_page.dart';
 import '../notifications_screen.dart';
 
 /// Gate scanner: point the camera at a student barcode to allow entry or exit.
 /// Every scan is recorded with the guard's name, date and time.
+///
+/// The camera takes whatever height the rest of the screen leaves, so nothing scrolls.
+/// In landscape the camera sits beside the result and the controls.
 class GuardScannerTab extends StatefulWidget {
   const GuardScannerTab({super.key, required this.user});
 
@@ -75,84 +79,137 @@ class _GuardScannerTabState extends State<GuardScannerTab> {
     }
   }
 
+  Widget _camerView() {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(28),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          MobileScanner(controller: _camera, onDetect: _onDetect),
+          Center(
+            child: Container(
+              width: 200,
+              height: 200,
+              decoration: BoxDecoration(
+                border: Border.all(color: AppColors.accent, width: 3),
+                borderRadius: BorderRadius.circular(24),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _controls() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _ResultCard(scan: _last, unknown: _unknown),
+        const SizedBox(height: 12),
+        SecondaryButton(
+          label: 'Simulate scan (demo)',
+          icon: Icons.bolt,
+          onPressed: _simulate,
+        ),
+        const SizedBox(height: 10),
+        const Text(
+          'Entries after curfew need an approved late entry. Repeat scans within 2 minutes '
+          'are ignored. If a barcode will not read, use the Search tab to record entry or '
+          'exit by hand.',
+          style: TextStyle(
+            fontSize: 12,
+            height: 1.4,
+            color: AppColors.inkMuted,
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: appStore,
       builder: (context, child) {
-        return SafeArea(
-          bottom: false,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Gate scanner',
-                          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
-                        ),
-                        Text(
-                          '${widget.user.name} · ${widget.user.hostel}',
-                          style: const TextStyle(fontSize: 13, color: AppColors.inkMuted),
-                        ),
-                      ],
-                    ),
-                  ),
-                  NotificationBell(
-                    count: appStore.unreadCountFor(widget.user),
-                    onTap: () => openPage(context, NotificationsScreen(user: widget.user)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              SegmentPicker<bool>(
-                options: const [SegmentOption(true, 'Entry'), SegmentOption(false, 'Exit')],
-                selected: _entering,
-                onChanged: (v) => setState(() => _entering = v),
-              ),
-              const SizedBox(height: 14),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(28),
-                child: SizedBox(
-                  height: 300,
-                  child: Stack(
-                    fit: StackFit.expand,
+        final size = MediaQuery.sizeOf(context);
+        final wide = size.width > size.height;
+
+        return FitPage(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      MobileScanner(controller: _camera, onDetect: _onDetect),
-                      Center(
-                        child: Container(
-                          width: 200,
-                          height: 200,
-                          decoration: BoxDecoration(
-                            border: Border.all(color: AppColors.accent, width: 3),
-                            borderRadius: BorderRadius.circular(24),
-                          ),
+                      const Text(
+                        'Gate scanner',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        '${widget.user.name} · ${widget.user.hostel}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.inkMuted,
                         ),
                       ),
                     ],
                   ),
                 ),
-              ),
-              const SizedBox(height: 14),
-              _ResultCard(scan: _last, unknown: _unknown),
-              const SizedBox(height: 14),
-              SecondaryButton(
-                label: 'Simulate scan (demo)',
-                icon: Icons.bolt,
-                onPressed: _simulate,
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Entries after curfew need an approved late entry. Repeat scans within 2 minutes are ignored. '
-                'If a barcode will not read, use the Search tab to record entry or exit by hand.',
-                style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.inkMuted),
-              ),
-            ],
-          ),
+                NotificationBell(
+                  count: appStore.unreadCountFor(widget.user),
+                  onTap: () =>
+                      openPage(context, NotificationsScreen(user: widget.user)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            SegmentPicker<bool>(
+              options: const [
+                SegmentOption(true, 'Entry'),
+                SegmentOption(false, 'Exit'),
+              ],
+              selected: _entering,
+              onChanged: (v) => setState(() => _entering = v),
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: wide
+                  ? Row(
+                      children: [
+                        Expanded(flex: 5, child: _camerView()),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          flex: 4,
+                          child: LayoutBuilder(
+                            builder: (context, box) => FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.topCenter,
+                              child: SizedBox(
+                                width: box.maxWidth,
+                                child: _controls(),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      children: [
+                        Expanded(child: _camerView()),
+                        const SizedBox(height: 12),
+                        _controls(),
+                      ],
+                    ),
+            ),
+          ],
         );
       },
     );
@@ -190,7 +247,9 @@ class _ResultCard extends StatelessWidget {
         ? AppColors.dangerSoft
         : (isOrange ? AppColors.accentSoft : AppColors.successSoft);
     final details = StringBuffer()
-      ..write('${current.student.name} · ${current.student.code} · Room ${current.student.room}');
+      ..write(
+        '${current.student.name} · ${current.student.code} · Room ${current.student.room}',
+      );
     if (current.reason != null && current.reason!.isNotEmpty) {
       details.write('\n${current.reason}');
     }
@@ -213,24 +272,36 @@ class _ResultCard extends StatelessWidget {
     required String subtitle,
   }) {
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 30, color: AppColors.ink),
+          Icon(icon, size: 28, color: AppColors.ink),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
                 const SizedBox(height: 4),
                 Text(
                   subtitle,
-                  style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.inkMuted),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    height: 1.4,
+                    color: AppColors.inkMuted,
+                  ),
                 ),
               ],
             ),

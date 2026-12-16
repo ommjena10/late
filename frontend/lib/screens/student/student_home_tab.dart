@@ -6,13 +6,16 @@ import '../../theme/app_theme.dart';
 import '../../utils/format.dart';
 import '../../widgets/app_widgets.dart';
 import '../../widgets/common.dart';
+import '../../widgets/fit_page.dart';
 import '../../widgets/gate_pass_sheet.dart';
+import '../../widgets/paged_list.dart';
 import '../../widgets/request_card.dart';
 import '../notifications_screen.dart';
 import 'new_request_screen.dart';
 import 'student_history_tab.dart';
 
-/// Student dashboard: profile and hostel, late-entry allowance, quick actions and recent requests.
+/// Student dashboard on one screen: name and hostel, late-entry allowance, quick actions,
+/// and the latest requests as a short paged list.
 class StudentHomeTab extends StatelessWidget {
   const StudentHomeTab({super.key, required this.user});
 
@@ -23,195 +26,179 @@ class StudentHomeTab extends StatelessWidget {
     return ListenableBuilder(
       listenable: appStore,
       builder: (context, child) {
-        final me = appStore.users.firstWhere((u) => u.id == user.id, orElse: () => user);
+        final me = appStore.users.firstWhere(
+          (u) => u.id == user.id,
+          orElse: () => user,
+        );
         final limit = appStore.settings.lateEntryMonthlyLimit;
         final used = appStore.lateEntriesUsedThisMonth(me);
         final remaining = appStore.lateEntriesRemaining(me);
         final ratio = used >= limit ? 1.0 : used / limit;
         final inside = !appStore.isOutside(me);
-        final recent = appStore.requestsFor(me).take(3).toList();
         final hostel = appStore.hostelNamed(me.hostel);
 
-        return SafeArea(
-          bottom: false,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-            children: [
-              Row(
+        return FitPage(
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 22,
+                  backgroundColor: AppColors.primary,
+                  child: Text(
+                    me.initials,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        greeting(),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.inkMuted,
+                        ),
+                      ),
+                      Text(
+                        me.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        '${hostel.name} · ${inside ? 'Inside' : 'Outside'}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: inside ? AppColors.success : AppColors.accent,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                NotificationBell(
+                  count: appStore.unreadCountFor(me),
+                  onTap: () => openPage(context, NotificationsScreen(user: me)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            AppCard(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  CircleAvatar(
-                    radius: 22,
-                    backgroundColor: AppColors.primary,
-                    child: Text(
-                      me.initials,
-                      style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white),
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Late entries this month',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '$used of $limit used',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.accent,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: LinearProgressIndicator(
+                      value: ratio,
+                      minHeight: 8,
+                      backgroundColor: AppColors.field,
+                      color: AppColors.accent,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          greeting(),
-                          style: const TextStyle(fontSize: 13, color: AppColors.inkMuted),
-                        ),
-                        Text(
-                          me.name,
-                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    ),
+                  const SizedBox(height: 12),
+                  PrimaryButton(
+                    label: remaining > 0
+                        ? 'Request late entry'
+                        : 'Monthly limit reached',
+                    icon: Icons.nightlight_outlined,
+                    onPressed: remaining > 0
+                        ? () => openPage(
+                            context,
+                            NewRequestScreen(
+                              user: me,
+                              initialType: RequestType.lateEntry,
+                            ),
+                          )
+                        : null,
                   ),
-                  NotificationBell(
-                    count: appStore.unreadCountFor(me),
-                    onTap: () => openPage(context, NotificationsScreen(user: me)),
-                  ),
-                  const SizedBox(width: 10),
-                  CircleIconButton(
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: _QuickAction(
                     icon: Icons.qr_code_2,
+                    label: 'Gate pass',
                     onTap: () => showGatePass(context, me),
                   ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            hostel.name,
-                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                        StatusPill(
-                          label: inside ? 'Inside' : 'Outside',
-                          background: inside ? AppColors.successSoft : AppColors.accentSoft,
-                          foreground: inside ? AppColors.success : AppColors.accent,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    KeyValueRow(label: 'Registration no.', value: me.code),
-                    const SizedBox(height: 8),
-                    KeyValueRow(
-                      label: 'Room',
-                      value: me.room.isEmpty ? '' : '${me.room} · ${me.block}',
-                    ),
-                    const SizedBox(height: 8),
-                    KeyValueRow(label: 'Branch', value: me.branch),
-                    const SizedBox(height: 8),
-                    KeyValueRow(label: 'Year / semester', value: me.yearSem),
-                  ],
                 ),
-              ),
-              const SizedBox(height: 16),
-              AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            'Late entries this month',
-                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                        Text(
-                          '$used of $limit used',
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.accent,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: LinearProgressIndicator(
-                        value: ratio,
-                        minHeight: 8,
-                        backgroundColor: AppColors.field,
-                        color: AppColors.accent,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      remaining > 0
-                          ? '$remaining left this month. Each late entry needs an arrival time and a reason.'
-                          : 'You have used this month\'s late entries.',
-                      style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.inkMuted),
-                    ),
-                    const SizedBox(height: 14),
-                    PrimaryButton(
-                      label: remaining > 0 ? 'Request late entry' : 'Monthly limit reached',
-                      icon: Icons.nightlight_outlined,
-                      onPressed: remaining > 0
-                          ? () => openPage(
-                                context,
-                                NewRequestScreen(user: me, initialType: RequestType.lateEntry),
-                              )
-                          : null,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 22),
-              const SectionTitle('Quick actions'),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: _QuickAction(
-                      icon: Icons.assignment_outlined,
-                      label: 'Permission',
-                      onTap: () => openPage(context, NewRequestScreen(user: me)),
-                    ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _QuickAction(
+                    icon: Icons.assignment_outlined,
+                    label: 'Permission',
+                    onTap: () => openPage(context, NewRequestScreen(user: me)),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _QuickAction(
-                      icon: Icons.history,
-                      label: 'Entry history',
-                      onTap: () => openPage(
-                        context,
-                        AppPage(
-                          title: 'Entry & exit history',
-                          children: [StudentHistoryBody(user: me)],
-                        ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _QuickAction(
+                    icon: Icons.history,
+                    label: 'History',
+                    onTap: () => openPage(
+                      context,
+                      AppPage(
+                        title: 'Entry & exit history',
+                        fill: true,
+                        children: [
+                          Expanded(child: StudentHistoryBody(user: me)),
+                        ],
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _QuickAction(
-                      icon: Icons.notifications_none,
-                      label: 'Alerts',
-                      onTap: () => openPage(context, NotificationsScreen(user: me)),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 22),
-              const SectionTitle('Recent requests'),
-              const SizedBox(height: 12),
-              if (recent.isEmpty)
-                const EmptyState(
-                  icon: Icons.inbox_outlined,
-                  message: 'No requests yet. Use the quick actions to start.',
-                )
-              else
-                ...recent.expand(
-                  (r) => [RequestCard(request: r), const SizedBox(height: 12)],
                 ),
-            ],
-          ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            const SectionTitle('Recent requests'),
+            const SizedBox(height: 10),
+            Expanded(
+              child: PagedList<LeaveRequest>(
+                items: appStore.requestsFor(me),
+                rowHeight: 74,
+                emptyMessage:
+                    'No requests yet. Use the quick actions to start.',
+                itemBuilder: (context, request) =>
+                    RequestCard(request: request, compact: true),
+              ),
+            ),
+          ],
         );
       },
     );
@@ -219,7 +206,11 @@ class StudentHomeTab extends StatelessWidget {
 }
 
 class _QuickAction extends StatelessWidget {
-  const _QuickAction({required this.icon, required this.label, required this.onTap});
+  const _QuickAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
 
   final IconData icon;
   final String label;
@@ -227,26 +218,29 @@ class _QuickAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return PressScale(
       onTap: onTap,
       child: AppCard(
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 44,
-              height: 44,
+              width: 36,
+              height: 36,
               decoration: const BoxDecoration(
                 color: AppColors.surfaceMuted,
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, color: AppColors.primary, size: 22),
+              child: Icon(icon, color: AppColors.primary, size: 20),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 6),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
             ),
           ],
         ),

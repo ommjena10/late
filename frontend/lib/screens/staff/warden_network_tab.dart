@@ -4,15 +4,27 @@ import '../../data/mock_store.dart';
 import '../../models/models.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/format.dart';
+import '../../widgets/app_widgets.dart';
 import '../../widgets/common.dart';
+import '../../widgets/fit_page.dart';
+import '../../widgets/paged_list.dart';
 import 'hostel_data_screen.dart';
 
-/// Hostels tab: see the other hostels, ask their warden for data, and open
-/// whatever they have approved, for the days they approved.
-class WardenNetworkTab extends StatelessWidget {
+enum _NetworkList { others, mine }
+
+/// Hostels tab: see the other hostels, ask their warden for data, and open whatever they
+/// have approved, for the days they approved. One list at a time, on one screen.
+class WardenNetworkTab extends StatefulWidget {
   const WardenNetworkTab({super.key, required this.user});
 
   final AppUser user;
+
+  @override
+  State<WardenNetworkTab> createState() => _WardenNetworkTabState();
+}
+
+class _WardenNetworkTabState extends State<WardenNetworkTab> {
+  _NetworkList _list = _NetworkList.others;
 
   void _openRequestSheet(BuildContext context, Hostel hostel) {
     showModalBottomSheet<void>(
@@ -22,56 +34,73 @@ class WardenNetworkTab extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (_) => _DataRequestSheet(user: user, hostel: hostel),
+      builder: (_) => _DataRequestSheet(user: widget.user, hostel: hostel),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final user = widget.user;
     return ListenableBuilder(
       listenable: appStore,
       builder: (context, child) {
-        final others = appStore.hostels.where((h) => h.name != user.hostel).toList();
-        final mine = appStore.dataRequests.where((r) => r.requester.id == user.id).toList();
+        final others = appStore.hostels
+            .where((h) => h.name != user.hostel)
+            .toList();
+        final mine = appStore.dataRequests
+            .where((r) => r.requester.id == user.id)
+            .toList();
 
-        return SafeArea(
-          bottom: false,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-            children: [
-              const Text(
-                'Hostels',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+        return FitPage(
+          children: [
+            const Text(
+              'Hostels',
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              "Ask another hostel's warden for data. Access ends after the days you asked for.",
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.4,
+                color: AppColors.inkMuted,
               ),
-              const SizedBox(height: 6),
-              const Text(
-                "Ask another hostel's warden for data. Access ends after the days you asked for.",
-                style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.inkMuted),
-              ),
-              const SizedBox(height: 22),
-              const SectionTitle('Other hostels'),
-              const SizedBox(height: 12),
-              for (final hostel in others) ...[
-                _OtherHostelCard(
-                  hostel: hostel,
-                  onRequest: () => _openRequestSheet(context, hostel),
-                ),
-                const SizedBox(height: 12),
+            ),
+            const SizedBox(height: 12),
+            SegmentPicker<_NetworkList>(
+              options: [
+                SegmentOption(_NetworkList.others, 'Other hostels'),
+                SegmentOption(_NetworkList.mine, 'My requests'),
               ],
-              const SizedBox(height: 10),
-              const SectionTitle('My data requests'),
-              const SizedBox(height: 12),
-              if (mine.isEmpty)
-                const EmptyState(
-                  icon: Icons.inbox_outlined,
-                  message: 'You have not asked for any data yet.',
-                )
-              else
-                ...mine.expand(
-                  (r) => [_MyRequestCard(request: r, user: user), const SizedBox(height: 12)],
-                ),
-            ],
-          ),
+              selected: _list,
+              onChanged: (v) => setState(() => _list = v),
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: _list == _NetworkList.others
+                  ? PagedList<Hostel>(
+                      items: others,
+                      rowHeight: 96,
+                      emptyIcon: Icons.apartment,
+                      emptyMessage: 'No other hostels yet.',
+                      itemBuilder: (context, hostel) => _OtherHostelCard(
+                        hostel: hostel,
+                        onRequest: () => _openRequestSheet(context, hostel),
+                      ),
+                    )
+                  : PagedList<DataRequest>(
+                      items: mine,
+                      heightOf: (r) =>
+                          r.isActive && r.expiresAt != null ? 172 : 90,
+                      emptyIcon: Icons.inbox_outlined,
+                      emptyMessage: 'You have not asked for any data yet.',
+                      itemBuilder: (context, r) =>
+                          _MyRequestCard(request: r, user: user),
+                    ),
+            ),
+          ],
         );
       },
     );
@@ -90,7 +119,11 @@ class _OtherHostelCard extends StatelessWidget {
     return AppCard(
       child: Row(
         children: [
-          IconThumb(icon: Icons.apartment, background: AppColors.lavender),
+          IconThumb(
+            icon: Icons.apartment,
+            background: AppColors.lavender,
+            size: 44,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -98,22 +131,36 @@ class _OtherHostelCard extends StatelessWidget {
               children: [
                 Text(
                   hostel.name,
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   '${hostel.block} · ${hostel.warden}',
-                  style: const TextStyle(fontSize: 12, color: AppColors.inkMuted),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.inkMuted,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   '$pending pending request${pending == 1 ? '' : 's'}',
-                  style: const TextStyle(fontSize: 12, color: AppColors.inkMuted),
+                  maxLines: 1,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.inkMuted,
+                  ),
                 ),
               ],
             ),
           ),
-          GestureDetector(
+          PressScale(
             onTap: onRequest,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -123,7 +170,11 @@ class _OtherHostelCard extends StatelessWidget {
               ),
               child: const Text(
                 'Request',
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
               ),
             ),
           ),
@@ -150,21 +201,28 @@ class _MyRequestCard extends StatelessWidget {
     final statusColor = switch (request.status) {
       RequestStatus.pending => AppColors.primary,
       RequestStatus.rejected => AppColors.danger,
-      RequestStatus.approved => request.isActive ? AppColors.success : AppColors.inkMuted,
+      RequestStatus.approved =>
+        request.isActive ? AppColors.success : AppColors.inkMuted,
     };
     final statusBackground = switch (request.status) {
       RequestStatus.pending => AppColors.surfaceMuted,
       RequestStatus.rejected => AppColors.dangerSoft,
-      RequestStatus.approved => request.isActive ? AppColors.successSoft : AppColors.surfaceMuted,
+      RequestStatus.approved =>
+        request.isActive ? AppColors.successSoft : AppColors.surfaceMuted,
     };
 
     return AppCard(
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              IconThumb(icon: request.scope.icon, background: AppColors.lavender),
+              IconThumb(
+                icon: request.scope.icon,
+                background: AppColors.lavender,
+                size: 44,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -172,25 +230,42 @@ class _MyRequestCard extends StatelessWidget {
                   children: [
                     Text(
                       request.scope.label,
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       '${request.targetHostel} · ${request.days} day${request.days == 1 ? '' : 's'}',
-                      style: const TextStyle(fontSize: 12, color: AppColors.inkMuted),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.inkMuted,
+                      ),
                     ),
                   ],
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: statusBackground,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
                   statusLabel,
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: statusColor),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: statusColor,
+                  ),
                 ),
               ),
             ],
@@ -199,6 +274,8 @@ class _MyRequestCard extends StatelessWidget {
             const SizedBox(height: 10),
             Text(
               'Access until ${formatDate(expires)}, ${formatTime(expires)}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 12, color: AppColors.inkMuted),
             ),
             const SizedBox(height: 14),
@@ -207,7 +284,9 @@ class _MyRequestCard extends StatelessWidget {
               icon: Icons.visibility_outlined,
               onPressed: () {
                 Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => HostelDataScreen(request: request)),
+                  MaterialPageRoute(
+                    builder: (_) => HostelDataScreen(request: request),
+                  ),
                 );
               },
             ),
@@ -245,9 +324,8 @@ class _DataRequestSheetState extends State<_DataRequestSheet> {
     if (_sending) return;
     final reason = _reason.text.trim();
     if (reason.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please give a reason')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Please give a reason')));
       return;
     }
     setState(() => _sending = true);
@@ -261,23 +339,25 @@ class _DataRequestSheetState extends State<_DataRequestSheet> {
     if (!mounted) return;
     setState(() => _sending = false);
     if (!result.ok) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(result.message)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(result.message)));
       return;
     }
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
-    messenger.showSnackBar(
-      SnackBar(content: Text(result.message)),
-    );
+    messenger.showSnackBar(SnackBar(content: Text(result.message)));
   }
 
   @override
   Widget build(BuildContext context) {
     return SafeArea(
       child: Padding(
-        padding: EdgeInsets.fromLTRB(24, 20, 24, 24 + MediaQuery.of(context).viewInsets.bottom),
+        padding: EdgeInsets.fromLTRB(
+          24,
+          20,
+          24,
+          24 + MediaQuery.of(context).viewInsets.bottom,
+        ),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,

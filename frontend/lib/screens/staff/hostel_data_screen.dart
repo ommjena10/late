@@ -43,7 +43,9 @@ class _HostelDataScreenState extends State<HostelDataScreen> {
       listenable: appStore,
       builder: (context, child) {
         final hostelName = request.targetHostel;
-        final allowed = appStore.hasDataAccess(request.requester, hostelName) || _bundle != null;
+        final allowed =
+            appStore.hasDataAccess(request.requester, hostelName) ||
+            _bundle != null;
         final expires = request.expiresAt;
 
         return Scaffold(
@@ -62,7 +64,10 @@ class _HostelDataScreenState extends State<HostelDataScreen> {
                     Expanded(
                       child: Text(
                         hostelName,
-                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
@@ -71,7 +76,10 @@ class _HostelDataScreenState extends State<HostelDataScreen> {
                 AppCard(
                   child: Row(
                     children: [
-                      IconThumb(icon: request.scope.icon, background: AppColors.lavender),
+                      IconThumb(
+                        icon: request.scope.icon,
+                        background: AppColors.lavender,
+                      ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -79,14 +87,20 @@ class _HostelDataScreenState extends State<HostelDataScreen> {
                           children: [
                             Text(
                               request.scope.label,
-                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               expires == null
                                   ? 'Read only'
                                   : 'Read only · access until ${formatDate(expires)}, ${formatTime(expires)}',
-                              style: const TextStyle(fontSize: 12, color: AppColors.inkMuted),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.inkMuted,
+                              ),
                             ),
                           ],
                         ),
@@ -96,7 +110,12 @@ class _HostelDataScreenState extends State<HostelDataScreen> {
                 ),
                 const SizedBox(height: 20),
                 if (_loading)
-                  const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
+                  const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: CircularProgressIndicator(),
+                    ),
+                  )
                 else if (!allowed)
                   const EmptyState(
                     icon: Icons.lock_outline,
@@ -117,23 +136,28 @@ class _HostelDataScreenState extends State<HostelDataScreen> {
     final bundle = _bundle;
     return switch (request.scope) {
       DataScope.roster => [
-          for (final student in (bundle?.roster ?? appStore.studentsOf(hostelName))) ...[
-            _RosterTile(student: student),
-            const SizedBox(height: 10),
-          ],
+        for (final student
+            in (bundle?.roster ?? appStore.studentsOf(hostelName))) ...[
+          _RosterTile(student: student),
+          const SizedBox(height: 10),
         ],
+      ],
       DataScope.gateLogs => [
-          for (final scan in (bundle?.gateLogs ?? appStore.scansFor(hostelName)).take(30)) ...[
-            ScanTile(scan: scan),
-            const SizedBox(height: 10),
-          ],
-        ],
+        for (final scan
+            in (bundle?.gateLogs ?? appStore.scansFor(hostelName)).take(
+              30,
+            )) ...[ScanTile(scan: scan), const SizedBox(height: 10)],
+      ],
       DataScope.leaves => [
-          for (final r in (bundle?.leaves ?? appStore.requests.where((r) => r.student.hostel == hostelName))) ...[
-            RequestCard(request: r, showStudent: true),
-            const SizedBox(height: 10),
-          ],
+        for (final r
+            in (bundle?.leaves ??
+                appStore.requests.where(
+                  (r) => r.student.hostel == hostelName,
+                ))) ...[
+          RequestCard(request: r, showStudent: true),
+          const SizedBox(height: 10),
         ],
+      ],
     };
   }
 }
@@ -165,12 +189,18 @@ class _RosterTile extends StatelessWidget {
               children: [
                 Text(
                   student.name,
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   student.code,
-                  style: const TextStyle(fontSize: 12, color: AppColors.inkMuted),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.inkMuted,
+                  ),
                 ),
               ],
             ),

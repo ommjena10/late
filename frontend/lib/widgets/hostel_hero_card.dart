@@ -17,11 +17,15 @@ class PlaceholderHero extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFEAE5FB), Color(0xFFD6CDF4)],
+          colors: [Color(0xFFF3F4F7), Color(0xFFE4E7EE)],
         ),
       ),
       child: Center(
-        child: Icon(icon, size: 72, color: AppColors.primary.withValues(alpha: 0.35)),
+        child: Icon(
+          icon,
+          size: 72,
+          color: AppColors.primary.withValues(alpha: 0.35),
+        ),
       ),
     );
   }
@@ -76,23 +80,40 @@ class HostelHeroCard extends StatelessWidget {
                       children: [
                         Text(
                           hostel.name,
-                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Row(
                           children: [
-                            const Icon(Icons.location_on_outlined, size: 15, color: AppColors.inkMuted),
+                            const Icon(
+                              Icons.location_on_outlined,
+                              size: 15,
+                              color: AppColors.inkMuted,
+                            ),
                             const SizedBox(width: 4),
-                            Text(
-                              '${hostel.block} · North Campus',
-                              style: const TextStyle(fontSize: 13, color: AppColors.inkMuted),
+                            Flexible(
+                              child: Text(
+                                '${hostel.block} · North Campus',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: AppColors.inkMuted,
+                                ),
+                              ),
                             ),
                           ],
                         ),
                       ],
                     ),
                   ),
-                  InfoPill(icon: Icons.star_rounded, label: hostel.rating.toStringAsFixed(1)),
+                  InfoPill(
+                    icon: Icons.star_rounded,
+                    label: hostel.rating.toStringAsFixed(1),
+                  ),
                 ],
               ),
             ),

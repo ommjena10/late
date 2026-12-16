@@ -6,7 +6,8 @@ import '../theme/app_theme.dart';
 import '../widgets/app_widgets.dart';
 import '../widgets/common.dart';
 
-/// Sign-up for students and Student Coordinators. Every account waits for approval
+/// Sign-up for students and Student Coordinators, in two short steps so each fits one
+/// screen: 1) who you are, 2) your hostel and password. Every account waits for approval
 /// by a Super Admin or Faculty before it can sign in.
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -28,6 +29,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   UserRole _role = UserRole.student;
   String _hostel = kHostel.name;
+  int _step = 0;
   bool _submitted = false;
   bool _submitting = false;
   String _message = '';
@@ -57,6 +59,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   bool get _isStudent => _role == UserRole.student;
+
+  void _next() {
+    if (_name.text.trim().isEmpty ||
+        _code.text.trim().isEmpty ||
+        _contact.text.trim().isEmpty) {
+      showAppMessage(context, 'Please fill in your name, ID and contact');
+      return;
+    }
+    setState(() => _step = 1);
+  }
 
   Future<void> _submit() async {
     if (_submitting) return;
@@ -100,132 +112,201 @@ class _RegisterScreenState extends State<RegisterScreen> {
       builder: (context, child) {
         return AppPage(
           title: 'Create account',
-          children: _submitted ? _successView(context) : _formView(),
+          children: _submitted ? _successView(context) : _stepView(),
         );
       },
     );
   }
 
   List<Widget> _successView(BuildContext context) => [
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Icon(Icons.hourglass_top, size: 36, color: AppColors.accent),
-              const SizedBox(height: 14),
-              const Text(
-                'Waiting for approval',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                _message,
-                style: const TextStyle(fontSize: 14, height: 1.4, color: AppColors.inkMuted),
-              ),
-              const SizedBox(height: 16),
-              SecondaryButton(
-                label: 'Back to log in',
-                icon: Icons.arrow_back,
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-            ],
+    AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Icon(Icons.hourglass_top, size: 36, color: AppColors.accent),
+          const SizedBox(height: 14),
+          const Text(
+            'Waiting for approval',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           ),
-        ),
-      ];
+          const SizedBox(height: 8),
+          Text(
+            _message,
+            style: const TextStyle(
+              fontSize: 14,
+              height: 1.4,
+              color: AppColors.inkMuted,
+            ),
+          ),
+          const SizedBox(height: 16),
+          SecondaryButton(
+            label: 'Back to log in',
+            icon: Icons.arrow_back,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ],
+      ),
+    ),
+  ];
 
-  List<Widget> _formView() => [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            AppChoiceChip(
-              label: 'Student',
-              selected: _role == UserRole.student,
-              onTap: () => setState(() => _role = UserRole.student),
+  List<Widget> _stepView() => [
+    Text(
+      _step == 0
+          ? 'Step 1 of 2 · About you'
+          : 'Step 2 of 2 · Hostel and password',
+      style: const TextStyle(fontSize: 13, color: AppColors.inkMuted),
+    ),
+    const SizedBox(height: 12),
+    if (_step == 0) ..._aboutYou() else ..._hostelAndPassword(),
+  ];
+
+  /// Step 1: the role, name, ID and contact.
+  List<Widget> _aboutYou() => [
+    Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        AppChoiceChip(
+          label: 'Student',
+          selected: _role == UserRole.student,
+          onTap: () => setState(() => _role = UserRole.student),
+        ),
+        AppChoiceChip(
+          label: 'Student Coordinator',
+          selected: _role == UserRole.coordinator,
+          onTap: () => setState(() => _role = UserRole.coordinator),
+        ),
+      ],
+    ),
+    const SizedBox(height: 16),
+    LabeledField(
+      label: 'Full name',
+      controller: _name,
+      hint: 'As in your ID card',
+      icon: Icons.person_outline,
+    ),
+    const SizedBox(height: 12),
+    LabeledField(
+      label: _isStudent ? 'Registration number' : 'Staff ID',
+      controller: _code,
+      hint: _isStudent ? 'e.g. 24CS101' : 'e.g. SC-2026-04',
+      icon: Icons.badge_outlined,
+    ),
+    const SizedBox(height: 12),
+    LabeledField(
+      label: 'Email or phone number',
+      controller: _contact,
+      hint: 'name@college.edu or 9876543210',
+      icon: Icons.alternate_email,
+      keyboardType: TextInputType.emailAddress,
+    ),
+    const SizedBox(height: 18),
+    PrimaryButton(label: 'Next', icon: Icons.arrow_forward, onPressed: _next),
+  ];
+
+  /// Step 2: the hostel, the room or club, and the password.
+  List<Widget> _hostelAndPassword() => [
+    const Text(
+      'Hostel',
+      style: TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w500,
+        color: AppColors.inkMuted,
+      ),
+    ),
+    const SizedBox(height: 8),
+    FilterRow<String>(
+      options: [for (final h in appStore.hostels) h.name],
+      selected: _hostel,
+      labelOf: (v) => v,
+      onChanged: (v) => setState(() => _hostel = v),
+    ),
+    const SizedBox(height: 12),
+    if (_isStudent) ...[
+      Row(
+        children: [
+          Expanded(
+            child: LabeledField(
+              label: 'Room number',
+              controller: _room,
+              hint: 'e.g. 204',
+              icon: Icons.meeting_room_outlined,
             ),
-            AppChoiceChip(
-              label: 'Student Coordinator',
-              selected: _role == UserRole.coordinator,
-              onTap: () => setState(() => _role = UserRole.coordinator),
-            ),
-          ],
-        ),
-        const SizedBox(height: 20),
-        LabeledField(label: 'Full name', controller: _name, hint: 'As in your ID card', icon: Icons.person_outline),
-        const SizedBox(height: 14),
-        LabeledField(
-          label: _isStudent ? 'Registration number' : 'Staff ID',
-          controller: _code,
-          hint: _isStudent ? 'e.g. 24CS101' : 'e.g. SC-2026-04',
-          icon: Icons.badge_outlined,
-        ),
-        const SizedBox(height: 14),
-        LabeledField(
-          label: 'Email or phone number',
-          controller: _contact,
-          hint: 'name@college.edu or 9876543210',
-          icon: Icons.alternate_email,
-          keyboardType: TextInputType.emailAddress,
-        ),
-        const SizedBox(height: 14),
-        const Text(
-          'Hostel',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.inkMuted),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final h in appStore.hostels)
-              AppChoiceChip(
-                label: h.name,
-                selected: h.name == _hostel,
-                onTap: () => setState(() => _hostel = h.name),
-              ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        if (_isStudent) ...[
-          LabeledField(label: 'Room number', controller: _room, hint: 'e.g. 204', icon: Icons.meeting_room_outlined),
-          const SizedBox(height: 14),
-          LabeledField(label: 'Branch / department', controller: _branch, hint: 'e.g. CSE', icon: Icons.school_outlined),
-          const SizedBox(height: 14),
-          LabeledField(label: 'Year / semester', controller: _yearSem, hint: 'e.g. 2nd / 4', icon: Icons.timeline),
-        ] else
-          LabeledField(
-            label: 'Club or organization name',
-            controller: _club,
-            hint: 'e.g. Robotics Club',
-            icon: Icons.groups_outlined,
           ),
-        const SizedBox(height: 14),
-        LabeledField(
-          label: 'Password',
-          controller: _password,
-          hint: 'At least 6 characters',
-          icon: Icons.lock_outline,
-          obscure: true,
+          const SizedBox(width: 10),
+          Expanded(
+            child: LabeledField(
+              label: 'Year / sem',
+              controller: _yearSem,
+              hint: 'e.g. 2 / 4',
+              icon: Icons.timeline,
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      LabeledField(
+        label: 'Branch / department',
+        controller: _branch,
+        hint: 'e.g. CSE',
+        icon: Icons.school_outlined,
+      ),
+    ] else
+      LabeledField(
+        label: 'Club or organization name',
+        controller: _club,
+        hint: 'e.g. Robotics Club',
+        icon: Icons.groups_outlined,
+      ),
+    const SizedBox(height: 12),
+    Row(
+      children: [
+        Expanded(
+          child: LabeledField(
+            label: 'Password',
+            controller: _password,
+            hint: 'At least 6',
+            icon: Icons.lock_outline,
+            obscure: true,
+          ),
         ),
-        const SizedBox(height: 14),
-        LabeledField(
-          label: 'Confirm password',
-          controller: _confirm,
-          hint: 'Type it again',
-          icon: Icons.lock_outline,
-          obscure: true,
+        const SizedBox(width: 10),
+        Expanded(
+          child: LabeledField(
+            label: 'Confirm',
+            controller: _confirm,
+            hint: 'Type it again',
+            icon: Icons.lock_outline,
+            obscure: true,
+          ),
         ),
-        const SizedBox(height: 22),
-        PrimaryButton(
-          label: _submitting ? 'Submitting...' : 'Submit for approval',
-          icon: Icons.check,
-          onPressed: _submitting ? null : _submit,
+      ],
+    ),
+    const SizedBox(height: 18),
+    Row(
+      children: [
+        Expanded(
+          child: SecondaryButton(
+            label: 'Back',
+            icon: Icons.arrow_back,
+            onPressed: () => setState(() => _step = 0),
+          ),
         ),
-        const SizedBox(height: 12),
-        const Text(
-          'A Super Admin or Faculty member approves every new account before it can sign in.',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.inkMuted),
+        const SizedBox(width: 10),
+        Expanded(
+          child: PrimaryButton(
+            label: _submitting ? 'Submitting...' : 'Submit',
+            icon: Icons.check,
+            onPressed: _submitting ? null : _submit,
+          ),
         ),
-      ];
+      ],
+    ),
+    const SizedBox(height: 10),
+    const Text(
+      'A Super Admin or Faculty member approves every new account before it can sign in.',
+      textAlign: TextAlign.center,
+      style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.inkMuted),
+    ),
+  ];
 }

@@ -5,6 +5,7 @@ import '../../models/models.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_widgets.dart';
 import '../../widgets/common.dart';
+import '../../widgets/paged_list.dart';
 
 /// Search students by name, registration number or room. Used by wardens (their hostel)
 /// and guards (their hostel, with manual entry and exit buttons).
@@ -76,14 +77,14 @@ class _StudentSearchViewState extends State<StudentSearchView> {
               style: const TextStyle(fontSize: 12, color: AppColors.inkMuted),
             ),
             const SizedBox(height: 12),
-            LoadMoreList<AppUser>(
-              items: items,
-              pageSize: 25,
-              emptyIcon: Icons.search_off,
-              emptyMessage: 'No student matches that search.',
-              itemBuilder: (context, student) => _StudentTile(
-                student: student,
-                onTap: () => _open(student),
+            Expanded(
+              child: PagedList<AppUser>(
+                items: items,
+                rowHeight: 72,
+                emptyIcon: Icons.search_off,
+                emptyMessage: 'No student matches that search.',
+                itemBuilder: (context, student) =>
+                    _StudentTile(student: student, onTap: () => _open(student)),
               ),
             ),
           ],
@@ -113,7 +114,10 @@ class _StudentTile extends StatelessWidget {
               backgroundColor: AppColors.surfaceMuted,
               child: Text(
                 student.initials,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
             const SizedBox(width: 12),
@@ -121,18 +125,33 @@ class _StudentTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(student.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  Text(
+                    student.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   const SizedBox(height: 2),
                   Text(
                     '${student.code} · Room ${student.room.isEmpty ? '-' : student.room}',
-                    style: const TextStyle(fontSize: 12, color: AppColors.inkMuted),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.inkMuted,
+                    ),
                   ),
                 ],
               ),
             ),
             StatusPill(
               label: outside ? 'Outside' : 'Inside',
-              background: outside ? AppColors.accentSoft : AppColors.successSoft,
+              background: outside
+                  ? AppColors.accentSoft
+                  : AppColors.successSoft,
               foreground: outside ? AppColors.accent : AppColors.success,
             ),
           ],
@@ -193,7 +212,12 @@ class _StudentSheet extends StatelessWidget {
 
         return SafeArea(
           child: Padding(
-            padding: EdgeInsets.fromLTRB(24, 16, 24, 24 + MediaQuery.of(context).viewInsets.bottom),
+            padding: EdgeInsets.fromLTRB(
+              24,
+              16,
+              24,
+              24 + MediaQuery.of(context).viewInsets.bottom,
+            ),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -210,11 +234,20 @@ class _StudentSheet extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  Text(student.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+                  Text(
+                    student.name,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   const SizedBox(height: 4),
                   Text(
                     '${student.code} · ${student.hostel}',
-                    style: const TextStyle(fontSize: 13, color: AppColors.inkMuted),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.inkMuted,
+                    ),
                   ),
                   const SizedBox(height: 14),
                   AppCard(
@@ -223,16 +256,24 @@ class _StudentSheet extends StatelessWidget {
                       children: [
                         KeyValueRow(
                           label: 'Room',
-                          value: student.room.isEmpty ? '' : '${student.room} · ${student.block}',
+                          value: student.room.isEmpty
+                              ? ''
+                              : '${student.room} · ${student.block}',
                         ),
                         const SizedBox(height: 8),
                         KeyValueRow(label: 'Branch', value: student.branch),
                         const SizedBox(height: 8),
-                        KeyValueRow(label: 'Year / semester', value: student.yearSem),
+                        KeyValueRow(
+                          label: 'Year / semester',
+                          value: student.yearSem,
+                        ),
                         const SizedBox(height: 8),
                         KeyValueRow(label: 'Contact', value: student.contact),
                         const SizedBox(height: 8),
-                        KeyValueRow(label: 'Status now', value: outside ? 'Outside' : 'Inside'),
+                        KeyValueRow(
+                          label: 'Status now',
+                          value: outside ? 'Outside' : 'Inside',
+                        ),
                         const SizedBox(height: 8),
                         KeyValueRow(
                           label: 'Late entry today',
@@ -246,7 +287,7 @@ class _StudentSheet extends StatelessWidget {
                           value: attendance.marked == 0
                               ? 'Not marked'
                               : '${attendance.percent.round()}% · P ${attendance.present} · '
-                                  'A ${attendance.absent} · L ${attendance.onLeave}',
+                                    'A ${attendance.absent} · L ${attendance.onLeave}',
                         ),
                       ],
                     ),

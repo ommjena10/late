@@ -6,11 +6,13 @@ import '../../theme/app_theme.dart';
 import '../../utils/format.dart';
 import '../../widgets/app_widgets.dart';
 import '../../widgets/common.dart';
+import '../../widgets/fit_page.dart';
+import '../../widgets/paged_list.dart';
 
 enum _LogFilter { all, entries, exits, blocked }
 
 /// Every gate scan for the guard's hostel, with guard name, date and time,
-/// searchable by student name, registration number or room.
+/// searchable by student name, registration number or room. Fits one screen.
 class GateLogsTab extends StatefulWidget {
   const GateLogsTab({super.key, required this.user});
 
@@ -32,18 +34,18 @@ class _GateLogsTabState extends State<GateLogsTab> {
   }
 
   String _label(_LogFilter f) => switch (f) {
-        _LogFilter.all => 'All',
-        _LogFilter.entries => 'Entries',
-        _LogFilter.exits => 'Exits',
-        _LogFilter.blocked => 'Blocked',
-      };
+    _LogFilter.all => 'All',
+    _LogFilter.entries => 'Entries',
+    _LogFilter.exits => 'Exits',
+    _LogFilter.blocked => 'Blocked',
+  };
 
   bool _matchesFilter(GateScan s) => switch (_filter) {
-        _LogFilter.all => true,
-        _LogFilter.entries => s.entering && s.allowed,
-        _LogFilter.exits => !s.entering && s.allowed,
-        _LogFilter.blocked => !s.allowed,
-      };
+    _LogFilter.all => true,
+    _LogFilter.entries => s.entering && s.allowed,
+    _LogFilter.exits => !s.entering && s.allowed,
+    _LogFilter.blocked => !s.allowed,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -60,45 +62,45 @@ class _GateLogsTabState extends State<GateLogsTab> {
               st.room.toLowerCase().contains(q);
         }).toList();
 
-        return SafeArea(
-          bottom: false,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-            children: [
-              const Text(
-                'Gate logs',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '${items.length} scan${items.length == 1 ? '' : 's'} shown',
-                style: const TextStyle(fontSize: 13, color: AppColors.inkMuted),
-              ),
-              const SizedBox(height: 16),
-              AppTextField(
-                controller: _search,
-                hint: 'Name, registration number or room',
-                icon: Icons.search,
-                onChanged: (v) => setState(() => _query = v),
-              ),
-              const SizedBox(height: 12),
-              FilterRow<_LogFilter>(
-                options: _LogFilter.values,
-                selected: _filter,
-                labelOf: _label,
-                onChanged: (v) => setState(() => _filter = v),
-              ),
-              const SizedBox(height: 14),
-              LoadMoreList<GateScan>(
+        return FitPage(
+          children: [
+            const Text(
+              'Gate logs',
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              '${items.length} scan${items.length == 1 ? '' : 's'} shown',
+              style: const TextStyle(fontSize: 13, color: AppColors.inkMuted),
+            ),
+            const SizedBox(height: 12),
+            AppTextField(
+              controller: _search,
+              hint: 'Name, registration number or room',
+              icon: Icons.search,
+              onChanged: (v) => setState(() => _query = v),
+            ),
+            const SizedBox(height: 10),
+            FilterRow<_LogFilter>(
+              options: _LogFilter.values,
+              selected: _filter,
+              labelOf: _label,
+              onChanged: (v) => setState(() => _filter = v),
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: PagedList<GateScan>(
                 items: items,
-                pageSize: 30,
+                rowHeight: 102,
+                heightOf: (scan) =>
+                    (!scan.allowed && scan.reason != null) ? 130 : 102,
                 gap: 8,
                 emptyIcon: Icons.history,
                 emptyMessage: 'No gate scans match.',
                 itemBuilder: (context, scan) => _LogTile(scan: scan),
               ),
-            ],
-          ),
+            ),
+          ],
         );
       },
     );
@@ -123,13 +125,22 @@ class _LogTile extends StatelessWidget {
               Expanded(
                 child: Text(
                   st.name,
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               StatusPill(
-                label: scan.allowed ? (scan.entering ? 'Entry' : 'Exit') : 'Blocked',
+                label: scan.allowed
+                    ? (scan.entering ? 'Entry' : 'Exit')
+                    : 'Blocked',
                 background: scan.allowed
-                    ? (scan.entering ? AppColors.successSoft : AppColors.accentSoft)
+                    ? (scan.entering
+                          ? AppColors.successSoft
+                          : AppColors.accentSoft)
                     : AppColors.dangerSoft,
                 foreground: scan.allowed
                     ? (scan.entering ? AppColors.success : AppColors.accent)
@@ -140,17 +151,23 @@ class _LogTile extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             '${st.code} · Room ${st.room.isEmpty ? '-' : st.room}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 12, color: AppColors.inkMuted),
           ),
           const SizedBox(height: 4),
           Text(
             '${formatDate(scan.at)} · ${formatTime(scan.at)} · guard ${scan.guard}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 12, color: AppColors.inkMuted),
           ),
           if (!scan.allowed && scan.reason != null) ...[
             const SizedBox(height: 4),
             Text(
               scan.reason!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 12, color: AppColors.danger),
             ),
           ],

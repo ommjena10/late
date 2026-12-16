@@ -6,6 +6,8 @@ import '../../theme/app_theme.dart';
 import '../../utils/format.dart';
 import '../../widgets/app_widgets.dart';
 import '../../widgets/common.dart';
+import '../../widgets/fit_page.dart';
+import '../../widgets/paged_list.dart';
 
 /// Entry and exit history as a tab.
 class StudentHistoryTab extends StatelessWidget {
@@ -15,26 +17,23 @@ class StudentHistoryTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      bottom: false,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-        children: [
-          const Text(
-            'Entry & exit history',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 16),
-          StudentHistoryBody(user: user),
-        ],
-      ),
+    return FitPage(
+      children: [
+        const Text(
+          'Entry & exit history',
+          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 14),
+        Expanded(child: StudentHistoryBody(user: user)),
+      ],
     );
   }
 }
 
 enum _HistoryFilter { all, entries, exits, blocked }
 
-/// Summary and filtered list of one student's gate scans. Used in the tab and on its own page.
+/// Summary and filtered list of one student's gate scans. Used in the tab and on its own
+/// page. Wrap it in Expanded: its list takes the height that is left.
 class StudentHistoryBody extends StatefulWidget {
   const StudentHistoryBody({super.key, required this.user});
 
@@ -48,18 +47,18 @@ class _StudentHistoryBodyState extends State<StudentHistoryBody> {
   _HistoryFilter _filter = _HistoryFilter.all;
 
   bool _matches(GateScan s) => switch (_filter) {
-        _HistoryFilter.all => true,
-        _HistoryFilter.entries => s.entering && s.allowed,
-        _HistoryFilter.exits => !s.entering && s.allowed,
-        _HistoryFilter.blocked => !s.allowed,
-      };
+    _HistoryFilter.all => true,
+    _HistoryFilter.entries => s.entering && s.allowed,
+    _HistoryFilter.exits => !s.entering && s.allowed,
+    _HistoryFilter.blocked => !s.allowed,
+  };
 
   String _label(_HistoryFilter f) => switch (f) {
-        _HistoryFilter.all => 'All',
-        _HistoryFilter.entries => 'Entries',
-        _HistoryFilter.exits => 'Exits',
-        _HistoryFilter.blocked => 'Blocked',
-      };
+    _HistoryFilter.all => 'All',
+    _HistoryFilter.entries => 'Entries',
+    _HistoryFilter.exits => 'Exits',
+    _HistoryFilter.blocked => 'Blocked',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -67,7 +66,11 @@ class _StudentHistoryBodyState extends State<StudentHistoryBody> {
       listenable: appStore,
       builder: (context, child) {
         final all = appStore.scans
-            .where((s) => s.student.id == widget.user.id || s.student.code == widget.user.code)
+            .where(
+              (s) =>
+                  s.student.id == widget.user.id ||
+                  s.student.code == widget.user.code,
+            )
             .toList();
         final cutoff = DateTime.now().subtract(const Duration(days: 30));
         final recent = all.where((s) => s.at.isAfter(cutoff)).toList();
@@ -81,9 +84,16 @@ class _StudentHistoryBodyState extends State<StudentHistoryBody> {
           children: [
             Row(
               children: [
-                Expanded(child: StatCard(value: '$entries', label: 'Entries (30 days)')),
+                Expanded(
+                  child: StatCard(
+                    value: '$entries',
+                    label: 'Entries (30 days)',
+                  ),
+                ),
                 const SizedBox(width: 10),
-                Expanded(child: StatCard(value: '$exits', label: 'Exits (30 days)')),
+                Expanded(
+                  child: StatCard(value: '$exits', label: 'Exits (30 days)'),
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: StatCard(
@@ -95,19 +105,24 @@ class _StudentHistoryBodyState extends State<StudentHistoryBody> {
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             FilterRow<_HistoryFilter>(
               options: _HistoryFilter.values,
               selected: _filter,
               labelOf: _label,
               onChanged: (v) => setState(() => _filter = v),
             ),
-            const SizedBox(height: 16),
-            LoadMoreList<GateScan>(
-              items: items,
-              emptyIcon: Icons.history,
-              emptyMessage: 'No entries or exits here yet.',
-              itemBuilder: (context, scan) => _HistoryTile(scan: scan),
+            const SizedBox(height: 12),
+            Expanded(
+              child: PagedList<GateScan>(
+                items: items,
+                rowHeight: 76,
+                heightOf: (scan) =>
+                    (!scan.allowed && scan.reason != null) ? 96 : 76,
+                emptyIcon: Icons.history,
+                emptyMessage: 'No entries or exits here yet.',
+                itemBuilder: (context, scan) => _HistoryTile(scan: scan),
+              ),
             ),
           ],
         );
@@ -133,28 +148,53 @@ class _HistoryTile extends StatelessWidget {
     final title = blocked
         ? 'Blocked ${scan.entering ? 'entry' : 'exit'}'
         : (scan.entering ? 'Entered hostel' : 'Left hostel');
-    final icon = blocked ? Icons.block : (scan.entering ? Icons.login : Icons.logout);
+    final icon = blocked
+        ? Icons.block
+        : (scan.entering ? Icons.login : Icons.logout);
 
     return AppCard(
       child: Row(
         children: [
-          IconThumb(icon: icon, background: background, iconColor: foreground, size: 44),
+          IconThumb(
+            icon: icon,
+            background: background,
+            iconColor: foreground,
+            size: 44,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 const SizedBox(height: 2),
                 Text(
                   '${formatDate(scan.at)} · ${formatTime(scan.at)} · ${scan.guard}',
-                  style: const TextStyle(fontSize: 12, color: AppColors.inkMuted),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.inkMuted,
+                  ),
                 ),
                 if (blocked && scan.reason != null) ...[
                   const SizedBox(height: 4),
                   Text(
                     scan.reason!,
-                    style: const TextStyle(fontSize: 12, color: AppColors.danger),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.danger,
+                    ),
                   ),
                 ],
               ],

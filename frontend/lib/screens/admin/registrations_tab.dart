@@ -6,6 +6,8 @@ import '../../theme/app_theme.dart';
 import '../../utils/format.dart';
 import '../../widgets/app_widgets.dart';
 import '../../widgets/common.dart';
+import '../../widgets/fit_page.dart';
+import '../../widgets/paged_list.dart';
 
 /// Student and coordinator sign-ups waiting for approval. Super Admin and Faculty
 /// with the Approve registrations permission can approve or reject them.
@@ -26,45 +28,59 @@ class _RegistrationsTabState extends State<RegistrationsTab> {
     return ListenableBuilder(
       listenable: appStore,
       builder: (context, child) {
-        final canApprove = appStore.hasPermission(widget.user, AppPermission.approveRegistrations);
-        final items = appStore.registrations.where((r) => r.status == _filter).toList();
+        final canApprove = appStore.hasPermission(
+          widget.user,
+          AppPermission.approveRegistrations,
+        );
+        final items = appStore.registrations
+            .where((r) => r.status == _filter)
+            .toList();
 
-        return SafeArea(
-          bottom: false,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-            children: [
-              const Text(
-                'Registrations',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+        return FitPage(
+          children: [
+            const Text(
+              'Registrations',
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              canApprove
+                  ? 'Approve or reject new student and coordinator sign-ups.'
+                  : 'You can view sign-ups. Approving needs the Approve registrations permission.',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 13,
+                height: 1.4,
+                color: AppColors.inkMuted,
               ),
-              const SizedBox(height: 4),
-              Text(
-                canApprove
-                    ? 'Approve or reject new student and coordinator sign-ups.'
-                    : 'You can view sign-ups. Approving needs the Approve registrations permission.',
-                style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.inkMuted),
-              ),
-              const SizedBox(height: 16),
-              FilterRow<RequestStatus>(
-                options: RequestStatus.values,
-                selected: _filter,
-                labelOf: (v) => v.label,
-                onChanged: (v) => setState(() => _filter = v),
-              ),
-              const SizedBox(height: 16),
-              LoadMoreList<Registration>(
+            ),
+            const SizedBox(height: 12),
+            FilterRow<RequestStatus>(
+              options: RequestStatus.values,
+              selected: _filter,
+              labelOf: (v) => v.label,
+              onChanged: (v) => setState(() => _filter = v),
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: PagedList<Registration>(
                 items: items,
+                heightOf: (reg) =>
+                    (reg.status == RequestStatus.pending && canApprove)
+                    ? 226
+                    : 150,
                 emptyIcon: Icons.how_to_reg_outlined,
-                emptyMessage: 'No ${_filter.label.toLowerCase()} registrations.',
+                emptyMessage:
+                    'No ${_filter.label.toLowerCase()} registrations.',
                 itemBuilder: (context, reg) => _RegistrationCard(
                   reg: reg,
                   actor: widget.user,
                   canApprove: canApprove,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         );
       },
     );
@@ -105,50 +121,66 @@ class _RegistrationCard extends StatelessWidget {
     };
 
     return AppCard(
+      padding: const EdgeInsets.all(14),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              IconThumb(icon: Icons.person_outline, background: AppColors.lavender),
+              IconThumb(
+                icon: Icons.person_outline,
+                background: AppColors.lavender,
+                size: 44,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(reg.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                    Text(
+                      reg.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                     const SizedBox(height: 2),
                     Text(
                       '${isCoordinator ? 'Student Coordinator' : 'Student'} · ${reg.code}',
-                      style: const TextStyle(fontSize: 12, color: AppColors.inkMuted),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.inkMuted,
+                      ),
                     ),
                   ],
                 ),
               ),
-              StatusPill(label: reg.status.label, background: statusBackground, foreground: statusForeground),
+              StatusPill(
+                label: reg.status.label,
+                background: statusBackground,
+                foreground: statusForeground,
+              ),
             ],
           ),
-          const SizedBox(height: 14),
-          KeyValueRow(label: 'Hostel', value: reg.hostel),
-          const SizedBox(height: 6),
-          KeyValueRow(label: 'Room', value: reg.room),
-          const SizedBox(height: 6),
-          KeyValueRow(label: 'Branch', value: reg.branch),
-          const SizedBox(height: 6),
-          KeyValueRow(label: 'Year / semester', value: reg.yearSem),
-          const SizedBox(height: 6),
-          KeyValueRow(label: 'Email or phone', value: reg.contact),
-          if (isCoordinator) ...[
-            const SizedBox(height: 6),
-            KeyValueRow(label: 'Club / organization', value: reg.clubName),
-          ],
-          const SizedBox(height: 6),
-          KeyValueRow(
-            label: 'Submitted',
-            value: '${formatDate(reg.submittedAt)} · ${formatTime(reg.submittedAt)}',
+          const SizedBox(height: 10),
+          _DetailLine('${reg.hostel} · Room ${reg.room} · ${reg.branch}'),
+          const SizedBox(height: 3),
+          _DetailLine(
+            isCoordinator
+                ? 'Club: ${reg.clubName} · ${reg.contact}'
+                : '${reg.yearSem} · ${reg.contact}',
+          ),
+          const SizedBox(height: 3),
+          _DetailLine(
+            'Submitted ${formatDate(reg.submittedAt)} · ${formatTime(reg.submittedAt)}',
           ),
           if (pending && canApprove) ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
@@ -172,6 +204,22 @@ class _RegistrationCard extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+class _DetailLine extends StatelessWidget {
+  const _DetailLine(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(fontSize: 12.5, color: AppColors.ink),
     );
   }
 }

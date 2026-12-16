@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 import 'common.dart';
+import 'fit_page.dart';
+import 'layout.dart';
 
 /// Opens a full-screen page on top of the current screen.
 void openPage(BuildContext context, Widget page) {
@@ -14,47 +16,141 @@ void showAppMessage(BuildContext context, String message) {
 }
 
 /// Header and content for a pushed page, with a back button.
+///
+/// With [fill], the content takes the full height, so a PagedList can fill the space under
+/// the header; in landscape the list then sits on the right. Without it, the content is a
+/// form or a short page: it stacks in portrait, and in landscape it is split into two
+/// columns that shrink to fit, so nothing scrolls.
 class AppPage extends StatelessWidget {
   const AppPage({
     super.key,
     required this.title,
     required this.children,
     this.actions = const <Widget>[],
+    this.fill = false,
   });
 
   final String title;
   final List<Widget> children;
   final List<Widget> actions;
+  final bool fill;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-          children: [
-            Row(
-              children: [
-                CircleIconButton(
-                  icon: Icons.arrow_back_ios_new,
-                  onTap: () => Navigator.of(context).pop(),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+        child: ContentWidth(
+          child: _PageBody(
+            fill: fill,
+            children: [
+              Row(
+                children: [
+                  CircleIconButton(
+                    icon: Icons.arrow_back_ios_new,
+                    onTap: () => Navigator.of(context).pop(),
                   ),
-                ),
-                ...actions,
-              ],
-            ),
-            const SizedBox(height: 18),
-            ...children,
-          ],
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  ...actions,
+                ],
+              ),
+              const SizedBox(height: 18),
+              ...children,
+            ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// Lays out a pushed page's header and content, in portrait or landscape.
+class _PageBody extends StatelessWidget {
+  const _PageBody({required this.fill, required this.children});
+
+  final bool fill;
+  final List<Widget> children;
+
+  static const EdgeInsets _padding = EdgeInsets.fromLTRB(20, 12, 20, 16);
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        final wide = box.maxWidth > box.maxHeight;
+
+        if (fill) {
+          final listIndex = children.indexWhere((child) => child is Expanded);
+          if (!wide || listIndex < 0) {
+            return Padding(
+              padding: _padding,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children,
+              ),
+            );
+          }
+          // Landscape: the list on the right, everything else on the left, shrunk to fit.
+          final list = (children[listIndex] as Expanded).child;
+          final left = [
+            for (var i = 0; i < children.length; i++)
+              if (i != listIndex) children[i],
+          ];
+          final leftWidth = (box.maxWidth - 40 - 16) * 0.42;
+          return Padding(
+            padding: _padding,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(width: leftWidth, child: shrinkToFit(left, leftWidth)),
+                const SizedBox(width: 16),
+                Expanded(child: list),
+              ],
+            ),
+          );
+        }
+
+        final column = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        );
+        if (!wide) {
+          return SingleChildScrollView(
+            physics: const ClampingScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            child: column,
+          );
+        }
+        // Landscape: two columns, each shrunk to fit the height, so nothing scrolls.
+        final half = (box.maxWidth - 40 - 16) / 2;
+        final split = (children.length / 2).ceil();
+        return Padding(
+          padding: _padding,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                width: half,
+                child: shrinkToFit(children.take(split).toList(), half),
+              ),
+              const SizedBox(width: 16),
+              SizedBox(
+                width: half,
+                child: shrinkToFit(children.skip(split).toList(), half),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -138,7 +234,9 @@ class SegmentPicker<T> extends StatelessWidget {
                 alignment: Alignment.center,
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 decoration: BoxDecoration(
-                  color: option.value == selected ? AppColors.primary : Colors.transparent,
+                  color: option.value == selected
+                      ? AppColors.primary
+                      : Colors.transparent,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
@@ -146,65 +244,15 @@ class SegmentPicker<T> extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: option.value == selected ? Colors.white : AppColors.inkMuted,
+                    color: option.value == selected
+                        ? Colors.white
+                        : AppColors.inkMuted,
                   ),
                 ),
               ),
             ),
         ],
       ),
-    );
-  }
-}
-
-/// Shows the first page of [items] and a "Load more" button for the rest.
-/// Keeps large lists fast: only the visible rows are built.
-class LoadMoreList<T> extends StatefulWidget {
-  const LoadMoreList({
-    super.key,
-    required this.items,
-    required this.itemBuilder,
-    this.pageSize = 25,
-    this.emptyIcon = Icons.inbox_outlined,
-    this.emptyMessage = 'Nothing here yet.',
-    this.gap = 12,
-  });
-
-  final List<T> items;
-  final Widget Function(BuildContext context, T item) itemBuilder;
-  final int pageSize;
-  final IconData emptyIcon;
-  final String emptyMessage;
-  final double gap;
-
-  @override
-  State<LoadMoreList<T>> createState() => _LoadMoreListState<T>();
-}
-
-class _LoadMoreListState<T> extends State<LoadMoreList<T>> {
-  late int _limit = widget.pageSize;
-
-  @override
-  Widget build(BuildContext context) {
-    if (widget.items.isEmpty) {
-      return EmptyState(icon: widget.emptyIcon, message: widget.emptyMessage);
-    }
-    final visible = widget.items.take(_limit).toList();
-    final remaining = widget.items.length - visible.length;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final item in visible) ...[
-          widget.itemBuilder(context, item),
-          SizedBox(height: widget.gap),
-        ],
-        if (remaining > 0)
-          SecondaryButton(
-            label: 'Load more ($remaining left)',
-            icon: Icons.expand_more,
-            onPressed: () => setState(() => _limit += widget.pageSize),
-          ),
-      ],
     );
   }
 }
@@ -232,7 +280,11 @@ class StatusPill extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: foreground),
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: foreground,
+        ),
       ),
     );
   }
@@ -250,7 +302,10 @@ class KeyValueRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 13, color: AppColors.inkMuted)),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 13, color: AppColors.inkMuted),
+        ),
         const SizedBox(width: 12),
         Expanded(
           child: Text(
@@ -277,7 +332,7 @@ class AppSwitchTile extends StatelessWidget {
   final String title;
   final String subtitle;
   final bool value;
-  final ValueChanged<bool> onChanged;
+  final ValueChanged<bool>? onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -287,9 +342,18 @@ class AppSwitchTile extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               const SizedBox(height: 2),
-              Text(subtitle, style: const TextStyle(fontSize: 12, color: AppColors.inkMuted)),
+              Text(
+                subtitle,
+                style: const TextStyle(fontSize: 12, color: AppColors.inkMuted),
+              ),
             ],
           ),
         ),
@@ -329,7 +393,11 @@ class LabeledField extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.inkMuted),
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+            color: AppColors.inkMuted,
+          ),
         ),
         const SizedBox(height: 8),
         AppTextField(

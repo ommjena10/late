@@ -107,13 +107,18 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
     }
     final coordinator = appStore.coordinatorOf(widget.user.hostel);
     if (coordinator == null) return 'Goes to your hostel coordinator.';
-    final club = coordinator.clubName.isEmpty ? 'Student Coordinator' : coordinator.clubName;
+    final club = coordinator.clubName.isEmpty
+        ? 'Student Coordinator'
+        : coordinator.clubName;
     return 'Goes to ${coordinator.name} ($club).';
   }
 
   @override
   Widget build(BuildContext context) {
-    final me = appStore.users.firstWhere((u) => u.id == widget.user.id, orElse: () => widget.user);
+    final me = appStore.users.firstWhere(
+      (u) => u.id == widget.user.id,
+      orElse: () => widget.user,
+    );
     final limit = appStore.settings.lateEntryMonthlyLimit;
     final used = appStore.lateEntriesUsedThisMonth(me);
     final arrival = _arrival;
@@ -137,7 +142,11 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
         AppCard(
           child: Text(
             _routing,
-            style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.inkMuted),
+            style: const TextStyle(
+              fontSize: 13,
+              height: 1.4,
+              color: AppColors.inkMuted,
+            ),
           ),
         ),
         if (_isLate) ...[
@@ -238,9 +247,21 @@ class _PickerTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label, style: const TextStyle(fontSize: 12, color: AppColors.inkMuted)),
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.inkMuted,
+                    ),
+                  ),
                   const SizedBox(height: 2),
-                  Text(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  Text(
+                    value,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ],
               ),
             ),

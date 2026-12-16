@@ -23,9 +23,20 @@ class HostelsScreen extends StatelessWidget {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: name, decoration: const InputDecoration(labelText: 'Hostel name')),
-            TextField(controller: block, decoration: const InputDecoration(labelText: 'Block (e.g. Block D)')),
-            TextField(controller: warden, decoration: const InputDecoration(labelText: 'Warden name')),
+            TextField(
+              controller: name,
+              decoration: const InputDecoration(labelText: 'Hostel name'),
+            ),
+            TextField(
+              controller: block,
+              decoration: const InputDecoration(
+                labelText: 'Block (e.g. Block D)',
+              ),
+            ),
+            TextField(
+              controller: warden,
+              decoration: const InputDecoration(labelText: 'Warden name'),
+            ),
           ],
         ),
         actions: [
@@ -65,7 +76,10 @@ class HostelsScreen extends StatelessWidget {
     return ListenableBuilder(
       listenable: appStore,
       builder: (context, child) {
-        final canManage = appStore.hasPermission(user, AppPermission.manageHostels);
+        final canManage = appStore.hasPermission(
+          user,
+          AppPermission.manageHostels,
+        );
         return AppPage(
           title: 'Hostels',
           children: [
@@ -84,12 +98,18 @@ class HostelsScreen extends StatelessWidget {
                         Expanded(
                           child: Text(
                             hostel.name,
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                         Text(
                           hostel.block,
-                          style: const TextStyle(fontSize: 13, color: AppColors.inkMuted),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppColors.inkMuted,
+                          ),
                         ),
                       ],
                     ),
@@ -98,7 +118,9 @@ class HostelsScreen extends StatelessWidget {
                     const SizedBox(height: 6),
                     KeyValueRow(
                       label: 'Coordinator',
-                      value: appStore.coordinatorOf(hostel.name)?.name ?? 'Not assigned',
+                      value:
+                          appStore.coordinatorOf(hostel.name)?.name ??
+                          'Not assigned',
                     ),
                     const SizedBox(height: 6),
                     KeyValueRow(

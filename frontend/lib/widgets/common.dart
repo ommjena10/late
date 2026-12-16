@@ -241,13 +241,18 @@ class PrimaryButton extends StatelessWidget {
                 Icon(icon, size: 20, color: enabled ? Colors.white : AppColors.inkMuted),
                 const SizedBox(width: 8),
               ],
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.2,
-                  color: enabled ? Colors.white : AppColors.inkMuted,
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.2,
+                    color: enabled ? Colors.white : AppColors.inkMuted,
+                  ),
                 ),
               ),
             ],
@@ -306,9 +311,14 @@ class SecondaryButton extends StatelessWidget {
                   Icon(icon, size: 20, color: color),
                   const SizedBox(width: 8),
                 ],
-                Text(
-                  label,
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: color),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: color),
+                  ),
                 ),
               ],
             ),

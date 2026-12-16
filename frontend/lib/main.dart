@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'data/mock_store.dart';
 import 'screens/login_screen.dart';
 import 'screens/shell.dart';
-import 'screens/splash_screen.dart';
 import 'theme/app_theme.dart';
 
 void main() {
@@ -24,8 +23,8 @@ class HostelApp extends StatelessWidget {
   }
 }
 
-/// Plays the opening animation on every fresh start, then shows the login or the
-/// signed-in home. "Replay intro" on the login screen plays it again.
+/// Shows the login screen until someone signs in, then that role's home.
+/// The opening plays on the first start only; after signing out, the login appears at once.
 class _Launcher extends StatefulWidget {
   const _Launcher();
 
@@ -34,7 +33,7 @@ class _Launcher extends StatefulWidget {
 }
 
 class _LauncherState extends State<_Launcher> {
-  bool _splashDone = false;
+  bool _introSeen = false;
 
   @override
   void initState() {
@@ -42,19 +41,23 @@ class _LauncherState extends State<_Launcher> {
     appStore.loadPublicHostels();
   }
 
-  void _replayIntro() => setState(() => _splashDone = false);
-
   @override
   Widget build(BuildContext context) {
-    if (!_splashDone) {
-      return SplashScreen(onFinished: () => setState(() => _splashDone = true));
-    }
     return ListenableBuilder(
       listenable: appStore,
       builder: (context, child) {
         final user = appStore.currentUser;
-        if (user == null) return LoginScreen(onReplayIntro: _replayIntro);
-        return RoleShell(key: ValueKey(user.id), user: user);
+        // Cross-fades between the login screen and the signed-in home.
+        return AnimatedSwitcher(
+          duration: const Duration(milliseconds: 500),
+          child: user == null
+              ? LoginScreen(
+                  key: const ValueKey('login'),
+                  playIntro: !_introSeen,
+                  onIntroFinished: () => _introSeen = true,
+                )
+              : RoleShell(key: ValueKey(user.id), user: user),
+        );
       },
     );
   }

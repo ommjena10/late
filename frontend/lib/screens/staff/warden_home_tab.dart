@@ -6,13 +6,17 @@ import '../../theme/app_theme.dart';
 import '../../utils/format.dart';
 import '../../widgets/app_widgets.dart';
 import '../../widgets/common.dart';
-import '../../widgets/hostel_hero_card.dart';
+import '../../widgets/fit_page.dart';
+import '../../widgets/paged_list.dart';
 import '../../widgets/request_card.dart';
 import '../common/student_search_view.dart';
 import '../notifications_screen.dart';
 
+enum _WardenList { data, permissions, activity }
+
 /// Warden dashboard for the hostels this warden manages today: their own, plus any
-/// hostel they are covering while its warden is absent.
+/// hostel they are covering while its warden is absent. One screen: the numbers and
+/// buttons on top, and one list at a time underneath.
 class WardenHomeTab extends StatefulWidget {
   const WardenHomeTab({super.key, required this.user});
 
@@ -24,6 +28,7 @@ class WardenHomeTab extends StatefulWidget {
 
 class _WardenHomeTabState extends State<WardenHomeTab> {
   int _selected = 0;
+  _WardenList _list = _WardenList.data;
 
   void _openAbsenceSheet() {
     showModalBottomSheet<void>(
@@ -38,7 +43,11 @@ class _WardenHomeTabState extends State<WardenHomeTab> {
   }
 
   Future<void> _decide(DataRequest request, RequestStatus status) async {
-    final result = await appStore.decideDataRequestAsync(request, status, widget.user);
+    final result = await appStore.decideDataRequestAsync(
+      request,
+      status,
+      widget.user,
+    );
     if (!mounted) return;
     showAppMessage(context, result.message);
   }
@@ -54,187 +63,205 @@ class _WardenHomeTabState extends State<WardenHomeTab> {
             ? 0
             : (_selected >= managed.length ? managed.length - 1 : _selected);
         final hostelName = managed.isEmpty ? user.hostel : managed[index];
-        final hostel = appStore.hostelNamed(hostelName);
         final canAct = managed.contains(hostelName);
         final absence = appStore.activeAbsenceOf(user);
         final incoming = appStore.dataRequests
-            .where((r) => r.targetHostel == hostelName && r.status == RequestStatus.pending)
+            .where(
+              (r) =>
+                  r.targetHostel == hostelName &&
+                  r.status == RequestStatus.pending,
+            )
             .toList();
         final pendingRequests = appStore.pendingForHostel(hostelName);
         final scans = appStore.scansFor(hostelName);
 
-        return SafeArea(
-          bottom: false,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-            children: [
-              Row(
-                children: [
-                  CircleAvatar(
-                    radius: 22,
-                    backgroundColor: AppColors.primary,
-                    child: Text(
-                      user.initials,
-                      style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(greeting(), style: const TextStyle(fontSize: 13, color: AppColors.inkMuted)),
-                        Text(user.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-                      ],
-                    ),
-                  ),
-                  NotificationBell(
-                    count: appStore.unreadCountFor(user),
-                    onTap: () => openPage(context, NotificationsScreen(user: user)),
-                  ),
-                ],
-              ),
-              if (absence != null) ...[
-                const SizedBox(height: 18),
-                AppCard(
-                  color: AppColors.accentSoft,
+        final Widget list = switch (_list) {
+          _WardenList.data => PagedList<DataRequest>(
+            items: incoming,
+            heightOf: (_) => canAct ? 196 : 146,
+            emptyIcon: Icons.mark_email_read_outlined,
+            emptyMessage: 'No pending data requests for this hostel.',
+            itemBuilder: (context, r) => _IncomingRequestCard(
+              request: r,
+              canAct: canAct,
+              onApprove: () => _decide(r, RequestStatus.approved),
+              onReject: () => _decide(r, RequestStatus.rejected),
+            ),
+          ),
+          _WardenList.permissions => PagedList<LeaveRequest>(
+            items: pendingRequests,
+            rowHeight: 76,
+            emptyIcon: Icons.task_alt,
+            emptyMessage:
+                'No requests are waiting. Coordinators decide permissions; '
+                'Faculty decides late entries.',
+            itemBuilder: (context, request) =>
+                RequestCard(request: request, showStudent: true, compact: true),
+          ),
+          _WardenList.activity => PagedList<GateScan>(
+            items: scans,
+            rowHeight: 78,
+            emptyIcon: Icons.history,
+            emptyMessage: 'No gate activity yet for this hostel.',
+            itemBuilder: (context, scan) => ScanTile(scan: scan),
+          ),
+        };
+
+        return FitPage(
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 22,
+                  backgroundColor: AppColors.primary,
                   child: Text(
-                    'You are absent until ${formatDate(absence.to)}. '
-                    '${absence.cover.name} is covering ${absence.hostel}.',
-                    style: const TextStyle(fontSize: 13, height: 1.4),
-                  ),
-                ),
-              ],
-              if (managed.length > 1) ...[
-                const SizedBox(height: 18),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (var i = 0; i < managed.length; i++)
-                      AppChoiceChip(
-                        label: managed[i],
-                        selected: i == index,
-                        onTap: () => setState(() => _selected = i),
-                      ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 22),
-              const Text(
-                'Hostel Dashboard',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 16),
-              HostelHeroCard(hostel: hostel, imageHeight: 120),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: StatCard(
-                      value: '${appStore.insideCountFor(hostelName)}',
-                      label: 'Inside',
+                    user.initials,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: StatCard(
-                      value: '${appStore.outsideCountFor(hostelName)}',
-                      label: 'Outside',
-                      background: AppColors.primary,
-                      foreground: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: StatCard(
-                      value: '${pendingRequests.length}',
-                      label: 'Pending',
-                      background: AppColors.accentSoft,
-                      foreground: AppColors.accent,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              SecondaryButton(
-                label: 'Students of this hostel',
-                icon: Icons.people_outline,
-                onPressed: () => openPage(
-                  context,
-                  AppPage(
-                    title: 'Students',
-                    children: [StudentSearchView(user: user, hostel: hostelName)],
-                  ),
                 ),
-              ),
-              const SizedBox(height: 26),
-              const SectionTitle('Data requests'),
-              const SizedBox(height: 12),
-              if (incoming.isEmpty)
-                const EmptyState(
-                  icon: Icons.mark_email_read_outlined,
-                  message: 'No pending data requests for this hostel.',
-                )
-              else
-                for (final r in incoming) ...[
-                  _IncomingRequestCard(
-                    request: r,
-                    canAct: canAct,
-                    onApprove: () => _decide(r, RequestStatus.approved),
-                    onReject: () => _decide(r, RequestStatus.rejected),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-              const SizedBox(height: 14),
-              const SectionTitle('Pending permission & late-entry requests'),
-              const SizedBox(height: 4),
-              const Text(
-                'View only. Coordinators decide permissions and Faculty decides late entries.',
-                style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.inkMuted),
-              ),
-              const SizedBox(height: 12),
-              LoadMoreList<LeaveRequest>(
-                items: pendingRequests,
-                pageSize: 10,
-                emptyIcon: Icons.task_alt,
-                emptyMessage: 'No requests are waiting.',
-                itemBuilder: (context, request) => RequestCard(request: request, showStudent: true),
-              ),
-              const SizedBox(height: 26),
-              const SectionTitle('Absence'),
-              const SizedBox(height: 12),
-              if (absence == null)
-                AppCard(
+                const SizedBox(width: 12),
+                Expanded(
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Going away? Hand your hostel to a cover warden for those days.',
-                        style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.inkMuted),
+                      Text(
+                        greeting(),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.inkMuted,
+                        ),
                       ),
-                      const SizedBox(height: 14),
-                      SecondaryButton(
-                        label: 'Mark myself absent',
-                        icon: Icons.event_outlined,
-                        onPressed: _openAbsenceSheet,
+                      Text(
+                        user.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        hostelName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.inkMuted,
+                        ),
                       ),
                     ],
                   ),
                 ),
-              const SizedBox(height: 26),
-              const SectionTitle('Recent entries & exits'),
-              const SizedBox(height: 14),
-              LoadMoreList<GateScan>(
-                items: scans,
-                pageSize: 10,
-                gap: 10,
-                emptyIcon: Icons.history,
-                emptyMessage: 'No gate activity yet for this hostel.',
-                itemBuilder: (context, scan) => ScanTile(scan: scan),
+                NotificationBell(
+                  count: appStore.unreadCountFor(user),
+                  onTap: () =>
+                      openPage(context, NotificationsScreen(user: user)),
+                ),
+              ],
+            ),
+            if (absence != null) ...[
+              const SizedBox(height: 12),
+              AppCard(
+                color: AppColors.accentSoft,
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  'You are absent until ${formatDate(absence.to)}. '
+                  '${absence.cover.name} is covering ${absence.hostel}.',
+                  style: const TextStyle(fontSize: 13, height: 1.4),
+                ),
               ),
             ],
-          ),
+            if (managed.length > 1) ...[
+              const SizedBox(height: 12),
+              FilterRow<String>(
+                options: managed,
+                selected: hostelName,
+                labelOf: (v) => v,
+                onChanged: (v) =>
+                    setState(() => _selected = managed.indexOf(v)),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: StatCard(
+                    value: '${appStore.insideCountFor(hostelName)}',
+                    label: 'Inside',
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: StatCard(
+                    value: '${appStore.outsideCountFor(hostelName)}',
+                    label: 'Outside',
+                    background: AppColors.primary,
+                    foreground: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: StatCard(
+                    value: '${pendingRequests.length}',
+                    label: 'Pending',
+                    background: AppColors.accentSoft,
+                    foreground: AppColors.accent,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: SecondaryButton(
+                    label: 'Students',
+                    icon: Icons.people_outline,
+                    onPressed: () => openPage(
+                      context,
+                      AppPage(
+                        title: 'Students',
+                        fill: true,
+                        children: [
+                          Expanded(
+                            child: StudentSearchView(
+                              user: user,
+                              hostel: hostelName,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                if (absence == null) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: SecondaryButton(
+                      label: 'Mark absent',
+                      icon: Icons.event_outlined,
+                      onPressed: _openAbsenceSheet,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 12),
+            SegmentPicker<_WardenList>(
+              options: [
+                SegmentOption(_WardenList.data, 'Data'),
+                SegmentOption(_WardenList.permissions, 'Permissions'),
+                const SegmentOption(_WardenList.activity, 'Activity'),
+              ],
+              selected: _list,
+              onChanged: (v) => setState(() => _list = v),
+            ),
+            const SizedBox(height: 12),
+            Expanded(child: list),
+          ],
         );
       },
     );
@@ -259,11 +286,16 @@ class _IncomingRequestCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppCard(
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              IconThumb(icon: request.scope.icon, background: AppColors.lavender),
+              IconThumb(
+                icon: request.scope.icon,
+                background: AppColors.lavender,
+                size: 44,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -271,32 +303,58 @@ class _IncomingRequestCard extends StatelessWidget {
                   children: [
                     Text(
                       request.scope.label,
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       '${request.requester.name} · ${request.requester.hostel} · '
                       '${request.days} day${request.days == 1 ? '' : 's'}',
-                      style: const TextStyle(fontSize: 12, color: AppColors.inkMuted),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.inkMuted,
+                      ),
                     ),
                   ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Text(
             request.reason,
-            style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.inkMuted),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 13,
+              height: 1.4,
+              color: AppColors.inkMuted,
+            ),
           ),
           if (canAct) ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             Row(
               children: [
-                Expanded(child: SecondaryButton(label: 'Reject', onPressed: onReject, danger: true)),
+                Expanded(
+                  child: SecondaryButton(
+                    label: 'Reject',
+                    onPressed: onReject,
+                    danger: true,
+                  ),
+                ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: PrimaryButton(label: 'Approve', icon: Icons.check, onPressed: onApprove),
+                  child: PrimaryButton(
+                    label: 'Approve',
+                    icon: Icons.check,
+                    onPressed: onApprove,
+                  ),
                 ),
               ],
             ),
@@ -332,7 +390,11 @@ class _AbsenceSheetState extends State<_AbsenceSheet> {
   }
 
   Future<void> _loadCovers() async {
-    final list = await appStore.fetchCoverSuggestionsAsync(widget.user, _from, _to);
+    final list = await appStore.fetchCoverSuggestionsAsync(
+      widget.user,
+      _from,
+      _to,
+    );
     if (mounted) {
       setState(() => _remoteCovers = list);
     }
@@ -386,23 +448,28 @@ class _AbsenceSheetState extends State<_AbsenceSheet> {
     }
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
-    messenger.showSnackBar(
-      SnackBar(content: Text(result.message)),
-    );
+    messenger.showSnackBar(SnackBar(content: Text(result.message)));
   }
 
   @override
   Widget build(BuildContext context) {
-    final covers = _remoteCovers ?? appStore.suggestCovers(widget.user, _from, _to);
+    final covers =
+        _remoteCovers ?? appStore.suggestCovers(widget.user, _from, _to);
     final selected = covers.isEmpty
         ? null
-        : covers.firstWhere((c) => c.id == _coverId, orElse: () => covers.first);
-    final homeBlock = appStore.hostelNamed(widget.user.hostel).block;
-    final home = homeBlock.isNotEmpty ? homeBlock.codeUnitAt(homeBlock.length - 1) : 65;
+        : covers.firstWhere(
+            (c) => c.id == _coverId,
+            orElse: () => covers.first,
+          );
 
     return SafeArea(
       child: Padding(
-        padding: EdgeInsets.fromLTRB(24, 16, 24, 24 + MediaQuery.of(context).viewInsets.bottom),
+        padding: EdgeInsets.fromLTRB(
+          24,
+          16,
+          24,
+          24 + MediaQuery.of(context).viewInsets.bottom,
+        ),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -427,11 +494,19 @@ class _AbsenceSheetState extends State<_AbsenceSheet> {
               Row(
                 children: [
                   Expanded(
-                    child: _DateBox(label: 'From', date: _from, onTap: () => _pick(isFrom: true)),
+                    child: _DateBox(
+                      label: 'From',
+                      date: _from,
+                      onTap: () => _pick(isFrom: true),
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: _DateBox(label: 'To', date: _to, onTap: () => _pick(isFrom: false)),
+                    child: _DateBox(
+                      label: 'To',
+                      date: _to,
+                      onTap: () => _pick(isFrom: false),
+                    ),
                   ),
                 ],
               ),
@@ -455,7 +530,7 @@ class _AbsenceSheetState extends State<_AbsenceSheet> {
                 for (final cover in covers) ...[
                   _CoverTile(
                     cover: cover,
-                    distance: _blockDistance(home, cover.hostel),
+                    distance: _blockDistance(_homeLetter(), cover.hostel),
                     pending: appStore.pendingRequestsFor(cover.hostel),
                     selected: selected?.id == cover.id,
                     onTap: () => setState(() => _coverId = cover.id),
@@ -474,10 +549,21 @@ class _AbsenceSheetState extends State<_AbsenceSheet> {
       ),
     );
   }
+
+  int _homeLetter() {
+    final homeBlock = appStore.hostelNamed(widget.user.hostel).block;
+    return homeBlock.isNotEmpty
+        ? homeBlock.codeUnitAt(homeBlock.length - 1)
+        : 65;
+  }
 }
 
 class _DateBox extends StatelessWidget {
-  const _DateBox({required this.label, required this.date, required this.onTap});
+  const _DateBox({
+    required this.label,
+    required this.date,
+    required this.onTap,
+  });
 
   final String label;
   final DateTime date;
@@ -485,21 +571,37 @@ class _DateBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return PressScale(
       onTap: onTap,
       child: AppCard(
         padding: const EdgeInsets.all(14),
         child: Row(
           children: [
-            const Icon(Icons.calendar_today_outlined, size: 18, color: AppColors.primary),
+            const Icon(
+              Icons.calendar_today_outlined,
+              size: 18,
+              color: AppColors.primary,
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label, style: const TextStyle(fontSize: 12, color: AppColors.inkMuted)),
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.inkMuted,
+                    ),
+                  ),
                   const SizedBox(height: 2),
-                  Text(formatDate(date), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                  Text(
+                    formatDate(date),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -530,7 +632,7 @@ class _CoverTile extends StatelessWidget {
     final where = distance == 0
         ? 'Same block'
         : '$distance block${distance == 1 ? '' : 's'} away';
-    return GestureDetector(
+    return PressScale(
       onTap: onTap,
       child: AppCard(
         padding: const EdgeInsets.all(14),
@@ -541,7 +643,10 @@ class _CoverTile extends StatelessWidget {
               backgroundColor: AppColors.surfaceMuted,
               child: Text(
                 cover.initials,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
             const SizedBox(width: 12),
@@ -549,11 +654,20 @@ class _CoverTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(cover.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  Text(
+                    cover.name,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   const SizedBox(height: 2),
                   Text(
                     '${cover.hostel} · $where · $pending pending',
-                    style: const TextStyle(fontSize: 12, color: AppColors.inkMuted),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.inkMuted,
+                    ),
                   ),
                 ],
               ),

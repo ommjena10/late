@@ -51,7 +51,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final canSave = appStore.hasPermission(widget.user, AppPermission.manageSettings);
+    final canSave = appStore.hasPermission(
+      widget.user,
+      AppPermission.manageSettings,
+    );
 
     return AppPage(
       title: 'Global settings',
@@ -67,25 +70,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(height: 4),
               const Text(
                 'How many late entries each student can use in a calendar month.',
-                style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.inkMuted),
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.4,
+                  color: AppColors.inkMuted,
+                ),
               ),
               const SizedBox(height: 12),
               Row(
                 children: [
                   IconButton(
                     icon: const Icon(Icons.remove_circle_outline),
-                    onPressed: _limit > 1 ? () => setState(() => _limit--) : null,
+                    onPressed: _limit > 1
+                        ? () => setState(() => _limit--)
+                        : null,
                   ),
                   Expanded(
                     child: Text(
                       '$_limit',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   IconButton(
                     icon: const Icon(Icons.add_circle_outline),
-                    onPressed: _limit < 10 ? () => setState(() => _limit++) : null,
+                    onPressed: _limit < 10
+                        ? () => setState(() => _limit++)
+                        : null,
                   ),
                 ],
               ),
@@ -104,7 +118,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(height: 4),
               const Text(
                 'After curfew, entry needs an approved late entry for that day.',
-                style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.inkMuted),
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.4,
+                  color: AppColors.inkMuted,
+                ),
               ),
               const SizedBox(height: 12),
               Wrap(

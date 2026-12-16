@@ -6,6 +6,8 @@ import '../../theme/app_theme.dart';
 import '../../widgets/app_widgets.dart';
 import '../../widgets/common.dart';
 import '../../widgets/decision_card.dart';
+import '../../widgets/fit_page.dart';
+import '../../widgets/paged_list.dart';
 import '../../widgets/request_card.dart';
 import '../notifications_screen.dart';
 
@@ -20,7 +22,10 @@ class CoordinatorHomeTab extends StatelessWidget {
     return ListenableBuilder(
       listenable: appStore,
       builder: (context, child) {
-        final me = appStore.users.firstWhere((u) => u.id == user.id, orElse: () => user);
+        final me = appStore.users.firstWhere(
+          (u) => u.id == user.id,
+          orElse: () => user,
+        );
         final pending = appStore
             .pendingForHostel(me.hostel)
             .where((r) => r.type != RequestType.lateEntry)
@@ -31,62 +36,77 @@ class CoordinatorHomeTab extends StatelessWidget {
             .length;
         final club = me.clubName.isEmpty ? 'Student Coordinator' : me.clubName;
 
-        return SafeArea(
-          bottom: false,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(club, style: const TextStyle(fontSize: 13, color: AppColors.inkMuted)),
-                        Text(
-                          me.name,
-                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+        return FitPage(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        club,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.inkMuted,
                         ),
-                      ],
-                    ),
+                      ),
+                      Text(
+                        me.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
                   ),
-                  NotificationBell(
-                    count: appStore.unreadCountFor(me),
-                    onTap: () => openPage(context, NotificationsScreen(user: me)),
+                ),
+                NotificationBell(
+                  count: appStore.unreadCountFor(me),
+                  onTap: () => openPage(context, NotificationsScreen(user: me)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: StatCard(
+                    value: '${pending.length}',
+                    label: 'Waiting for you',
+                    background: AppColors.accentSoft,
+                    foreground: AppColors.accent,
                   ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  Expanded(
-                    child: StatCard(
-                      value: '${pending.length}',
-                      label: 'Waiting for you',
-                      background: AppColors.accentSoft,
-                      foreground: AppColors.accent,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(child: StatCard(value: '$approved', label: 'Approved so far')),
-                ],
-              ),
-              const SizedBox(height: 22),
-              const SectionTitle('Permission requests'),
-              const SizedBox(height: 4),
-              const Text(
-                'Approve or reject requests from your hostel. Add a note when you reject.',
-                style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.inkMuted),
-              ),
-              const SizedBox(height: 14),
-              LoadMoreList<LeaveRequest>(
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: StatCard(value: '$approved', label: 'Approved so far'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            const SectionTitle('Permission requests'),
+            const SizedBox(height: 4),
+            const Text(
+              'Approve or reject requests from your hostel.',
+              style: TextStyle(fontSize: 12.5, color: AppColors.inkMuted),
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: PagedList<LeaveRequest>(
                 items: pending,
+                heightOf: (request) => request.reason.isEmpty ? 150 : 196,
                 emptyIcon: Icons.task_alt,
                 emptyMessage: 'No requests are waiting for you.',
-                itemBuilder: (context, request) => DecisionCard(request: request, actor: me),
+                itemBuilder: (context, request) =>
+                    DecisionCard(request: request, actor: me),
               ),
-            ],
-          ),
+            ),
+          ],
         );
       },
     );
@@ -115,33 +135,38 @@ class _CoordinatorRequestsTabState extends State<CoordinatorRequestsTab> {
             .requestsForHostel(widget.user.hostel)
             .where((r) => r.type != RequestType.lateEntry)
             .toList();
-        final items = _filter == null ? all : all.where((r) => r.status == _filter).toList();
+        final items = _filter == null
+            ? all
+            : all.where((r) => r.status == _filter).toList();
 
-        return SafeArea(
-          bottom: false,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-            children: [
-              const Text(
-                'Requests',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '${all.length} from ${widget.user.hostel}',
-                style: const TextStyle(fontSize: 13, color: AppColors.inkMuted),
-              ),
-              const SizedBox(height: 16),
-              FilterRow<RequestStatus?>(
-                options: const [null, RequestStatus.pending, RequestStatus.approved, RequestStatus.rejected],
-                selected: _filter,
-                labelOf: (v) => v?.label ?? 'All',
-                onChanged: (v) => setState(() => _filter = v),
-              ),
-              const SizedBox(height: 16),
-              LoadMoreList<LeaveRequest>(
+        return FitPage(
+          children: [
+            const Text(
+              'Requests',
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              '${all.length} from ${widget.user.hostel}',
+              style: const TextStyle(fontSize: 13, color: AppColors.inkMuted),
+            ),
+            const SizedBox(height: 12),
+            FilterRow<RequestStatus?>(
+              options: const [
+                null,
+                RequestStatus.pending,
+                RequestStatus.approved,
+                RequestStatus.rejected,
+              ],
+              selected: _filter,
+              labelOf: (v) => v?.label ?? 'All',
+              onChanged: (v) => setState(() => _filter = v),
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: PagedList<LeaveRequest>(
                 items: items,
-                emptyIcon: Icons.inbox_outlined,
+                heightOf: _rowHeight,
                 emptyMessage: 'No requests in this list.',
                 itemBuilder: (context, request) => RequestCard(
                   request: request,
@@ -150,14 +175,27 @@ class _CoordinatorRequestsTabState extends State<CoordinatorRequestsTab> {
                       ? null
                       : Text(
                           'Note: ${request.decisionNote}',
-                          style: const TextStyle(fontSize: 12, color: AppColors.inkMuted),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.inkMuted,
+                          ),
                         ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         );
       },
     );
   }
+}
+
+/// Row height for a request: the card, the reason when there is one, and the decision note.
+double _rowHeight(LeaveRequest request) {
+  var height = 78.0;
+  if (request.reason.isNotEmpty) height += 50;
+  if (request.decisionNote.isNotEmpty) height += 46;
+  return height;
 }

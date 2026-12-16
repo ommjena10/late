@@ -5,10 +5,12 @@ import '../models/models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_widgets.dart';
 import '../widgets/common.dart';
+import '../widgets/fit_page.dart';
 import '../widgets/gate_pass_sheet.dart';
+import 'about_screen.dart';
 
 /// Profile for every role: details from the registration, gate pass for students,
-/// password change, notification preference and sign out.
+/// password change, notification preference and sign out. Fits one screen.
 class ProfileTab extends StatelessWidget {
   const ProfileTab({super.key, required this.user});
 
@@ -44,7 +46,9 @@ class ProfileTab extends StatelessWidget {
             TextField(
               controller: confirm,
               obscureText: true,
-              decoration: const InputDecoration(labelText: 'Confirm new password'),
+              decoration: const InputDecoration(
+                labelText: 'Confirm new password',
+              ),
             ),
           ],
         ),
@@ -88,124 +92,166 @@ class ProfileTab extends StatelessWidget {
     return ListenableBuilder(
       listenable: appStore,
       builder: (context, child) {
-        final me = appStore.users.firstWhere((u) => u.id == user.id, orElse: () => user);
+        final me = appStore.users.firstWhere(
+          (u) => u.id == user.id,
+          orElse: () => user,
+        );
         final isStudent = me.role == UserRole.student;
         final isCoordinator = me.role == UserRole.coordinator;
         final warden = appStore.wardenOf(me.hostel);
-        final canChangeSettings = appStore.hasPermission(me, AppPermission.manageSettings);
+        final canChangeSettings = appStore.hasPermission(
+          me,
+          AppPermission.manageSettings,
+        );
 
-        return SafeArea(
-          bottom: false,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-            children: [
-              const Text(
-                'Profile',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 22),
-              Center(
-                child: Column(
-                  children: [
-                    CircleAvatar(
-                      radius: 46,
-                      backgroundColor: AppColors.primary,
-                      child: Text(
-                        me.initials,
+        return FitScrollPage(
+          leftCount: 6,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Profile',
+                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                Tooltip(
+                  message: 'About',
+                  child: CircleIconButton(
+                    icon: Icons.help_outline,
+                    onTap: () => openPage(context, const AboutScreen()),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 30,
+                  backgroundColor: AppColors.primary,
+                  child: Text(
+                    me.initials,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        me.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      me.name,
-                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      me.role.label,
-                      style: const TextStyle(fontSize: 14, color: AppColors.inkMuted),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-              AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    KeyValueRow(label: isStudent ? 'Registration no.' : 'Staff ID', value: me.code),
-                    const SizedBox(height: 8),
-                    KeyValueRow(label: 'Hostel', value: me.hostel),
-                    if (me.block.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      KeyValueRow(label: 'Block', value: me.block),
+                      const SizedBox(height: 2),
+                      Text(
+                        me.role.label,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: AppColors.inkMuted,
+                        ),
+                      ),
                     ],
-                    if (isStudent) ...[
-                      const SizedBox(height: 8),
-                      KeyValueRow(label: 'Room', value: me.room),
-                      const SizedBox(height: 8),
-                      KeyValueRow(label: 'Branch', value: me.branch),
-                      const SizedBox(height: 8),
-                      KeyValueRow(label: 'Year / semester', value: me.yearSem),
-                    ],
-                    if (isCoordinator) ...[
-                      const SizedBox(height: 8),
-                      KeyValueRow(label: 'Club / organization', value: me.clubName),
-                    ],
-                    const SizedBox(height: 8),
-                    KeyValueRow(label: 'Email or phone', value: me.contact),
-                    const SizedBox(height: 8),
-                    KeyValueRow(label: 'Hostel warden', value: warden?.name ?? appStore.hostelNamed(me.hostel).warden),
-                  ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              if (isStudent) ...[
-                PrimaryButton(
-                  label: 'Show gate pass',
-                  icon: Icons.qr_code_2,
-                  onPressed: () => showGatePass(context, me),
-                ),
-                const SizedBox(height: 12),
               ],
-              SecondaryButton(
-                label: 'Change password',
-                icon: Icons.lock_outline,
-                onPressed: () => _changePassword(context),
+            ),
+            const SizedBox(height: 12),
+            AppCard(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  KeyValueRow(
+                    label: isStudent ? 'Registration no.' : 'Staff ID',
+                    value: me.code,
+                  ),
+                  const SizedBox(height: 4),
+                  KeyValueRow(
+                    label: 'Hostel',
+                    value: me.block.isEmpty
+                        ? me.hostel
+                        : '${me.hostel} · ${me.block}',
+                  ),
+                  if (isStudent) ...[
+                    const SizedBox(height: 4),
+                    KeyValueRow(label: 'Room', value: me.room),
+                    const SizedBox(height: 4),
+                    KeyValueRow(label: 'Branch', value: me.branch),
+                    const SizedBox(height: 4),
+                    KeyValueRow(label: 'Year / semester', value: me.yearSem),
+                  ],
+                  if (isCoordinator) ...[
+                    const SizedBox(height: 4),
+                    KeyValueRow(
+                      label: 'Club / organization',
+                      value: me.clubName,
+                    ),
+                  ],
+                  const SizedBox(height: 4),
+                  KeyValueRow(label: 'Email or phone', value: me.contact),
+                  const SizedBox(height: 4),
+                  KeyValueRow(
+                    label: 'Hostel warden',
+                    value:
+                        warden?.name ?? appStore.hostelNamed(me.hostel).warden,
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
-              AppCard(
-                child: AppSwitchTile(
-                  title: 'Push notifications',
-                  subtitle: canChangeSettings
-                      ? 'Also send alerts to this phone'
-                      : 'Set by the Super Admin',
-                  value: appStore.settings.pushNotifications,
-                  onChanged: canChangeSettings
-                      ? (v) async {
-                          final result = await appStore.updateSettingsAsync(
-                            actor: me,
-                            pushNotifications: v,
-                          );
-                          if (context.mounted && !result.ok) {
-                            showAppMessage(context, result.message);
-                          }
-                        }
-                      : (_) {},
-                ),
+            ),
+            const SizedBox(height: 12),
+            if (isStudent) ...[
+              PrimaryButton(
+                label: 'Show gate pass',
+                icon: Icons.qr_code_2,
+                onPressed: () => showGatePass(context, me),
               ),
-              const SizedBox(height: 16),
-              SecondaryButton(
-                label: 'Log out',
-                icon: Icons.logout,
-                onPressed: appStore.signOutAsync,
-              ),
+              const SizedBox(height: 8),
             ],
-          ),
+            SecondaryButton(
+              label: 'Change password',
+              icon: Icons.lock_outline,
+              onPressed: () => _changePassword(context),
+            ),
+            const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: AppSwitchTile(
+                title: 'Push notifications',
+                subtitle: canChangeSettings
+                    ? 'Also send alerts to this phone'
+                    : 'Set by the Super Admin',
+                value: appStore.settings.pushNotifications,
+                onChanged: canChangeSettings
+                    ? (v) async {
+                        final result = await appStore.updateSettingsAsync(
+                          actor: me,
+                          pushNotifications: v,
+                        );
+                        if (context.mounted && !result.ok) {
+                          showAppMessage(context, result.message);
+                        }
+                      }
+                    : null,
+              ),
+            ),
+            const SizedBox(height: 8),
+            SecondaryButton(
+              label: 'Log out',
+              icon: Icons.logout,
+              onPressed: appStore.signOutAsync,
+            ),
+          ],
         );
       },
     );

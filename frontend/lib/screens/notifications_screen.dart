@@ -6,6 +6,7 @@ import '../theme/app_theme.dart';
 import '../utils/format.dart';
 import '../widgets/app_widgets.dart';
 import '../widgets/common.dart';
+import '../widgets/paged_list.dart';
 
 /// In-app notifications for the signed-in user: approvals, alerts and updates.
 class NotificationsScreen extends StatelessWidget {
@@ -21,6 +22,7 @@ class NotificationsScreen extends StatelessWidget {
         final items = appStore.noticesFor(user);
         return AppPage(
           title: 'Notifications',
+          fill: true,
           actions: [
             TextButton(
               onPressed: () => appStore.markAllReadAsync(user),
@@ -33,11 +35,14 @@ class NotificationsScreen extends StatelessWidget {
               style: const TextStyle(fontSize: 13, color: AppColors.inkMuted),
             ),
             const SizedBox(height: 14),
-            LoadMoreList<AppNotice>(
-              items: items,
-              emptyIcon: Icons.notifications_none,
-              emptyMessage: 'No notifications yet.',
-              itemBuilder: (context, notice) => _NoticeTile(notice: notice),
+            Expanded(
+              child: PagedList<AppNotice>(
+                items: items,
+                rowHeight: 116,
+                emptyIcon: Icons.notifications_none,
+                emptyMessage: 'No notifications yet.',
+                itemBuilder: (context, notice) => _NoticeTile(notice: notice),
+              ),
             ),
           ],
         );
@@ -97,21 +102,40 @@ class _NoticeTile extends StatelessWidget {
                       Expanded(
                         child: Text(
                           notice.title,
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
-                      StatusPill(label: label, background: background, foreground: foreground),
+                      StatusPill(
+                        label: label,
+                        background: background,
+                        foreground: foreground,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 4),
                   Text(
                     notice.body,
-                    style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.inkMuted),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      height: 1.4,
+                      color: AppColors.inkMuted,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Text(
                     '${formatDate(notice.at)} · ${formatTime(notice.at)}',
-                    style: const TextStyle(fontSize: 11, color: AppColors.inkMuted),
+                    maxLines: 1,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.inkMuted,
+                    ),
                   ),
                 ],
               ),

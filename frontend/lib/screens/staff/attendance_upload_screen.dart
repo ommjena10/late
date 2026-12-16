@@ -8,8 +8,13 @@ import '../../theme/app_theme.dart';
 import '../../utils/format.dart';
 import '../../widgets/app_widgets.dart';
 import '../../widgets/common.dart';
+import '../../widgets/paged_list.dart';
 
-final _attendanceCsvGroup = XTypeGroup(label: 'CSV', extensions: ['csv'], mimeTypes: ['text/csv']);
+final _attendanceCsvGroup = XTypeGroup(
+  label: 'CSV',
+  extensions: ['csv'],
+  mimeTypes: ['text/csv'],
+);
 
 /// Upload one day's attendance from a CSV with two columns: Registration Number and Status.
 class AttendanceUploadScreen extends StatefulWidget {
@@ -91,7 +96,11 @@ class _AttendanceUploadScreenState extends State<AttendanceUploadScreen> {
             '${widget.hostelName} · ${formatDate(widget.day)}\n\n'
             'Two columns: Registration Number and Status (Present, Absent or On leave). '
             'Every row is checked before saving.',
-            style: const TextStyle(fontSize: 13, height: 1.5, color: AppColors.inkMuted),
+            style: const TextStyle(
+              fontSize: 13,
+              height: 1.5,
+              color: AppColors.inkMuted,
+            ),
           ),
         ),
         const SizedBox(height: 14),
@@ -119,12 +128,18 @@ class _AttendanceUploadScreenState extends State<AttendanceUploadScreen> {
           AppCard(
             child: Row(
               children: [
-                const Icon(Icons.insert_drive_file_outlined, color: AppColors.primary),
+                const Icon(
+                  Icons.insert_drive_file_outlined,
+                  color: AppColors.primary,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     '$_fileName · $lines row${lines == 1 ? '' : 's'}',
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
@@ -142,7 +157,12 @@ class _AttendanceUploadScreenState extends State<AttendanceUploadScreen> {
           AppCard(
             child: Row(
               children: [
-                Expanded(child: StatCard(value: '${parsed.totalRows}', label: 'Rows read')),
+                Expanded(
+                  child: StatCard(
+                    value: '${parsed.totalRows}',
+                    label: 'Rows read',
+                  ),
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: StatCard(
@@ -166,23 +186,30 @@ class _AttendanceUploadScreenState extends State<AttendanceUploadScreen> {
           ),
           if (parsed.issues.isNotEmpty) ...[
             const SizedBox(height: 14),
-            LoadMoreList<ImportIssue>(
-              items: parsed.issues,
-              pageSize: 20,
-              gap: 8,
-              emptyMessage: 'No problems found.',
-              itemBuilder: (context, issue) => AppCard(
-                padding: const EdgeInsets.all(12),
-                child: Text(
-                  'Line ${issue.row}: ${issue.message}',
-                  style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.danger),
+            SizedBox(
+              height: 240,
+              child: PagedList<ImportIssue>(
+                items: parsed.issues,
+                rowHeight: 84,
+                emptyMessage: 'No problems found.',
+                itemBuilder: (context, issue) => AppCard(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    'Line ${issue.row}: ${issue.message}',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      height: 1.4,
+                      color: AppColors.danger,
+                    ),
+                  ),
                 ),
               ),
             ),
           ],
           const SizedBox(height: 16),
           PrimaryButton(
-            label: 'Save ${parsed.valid.length} valid record${parsed.valid.length == 1 ? '' : 's'}',
+            label:
+                'Save ${parsed.valid.length} valid record${parsed.valid.length == 1 ? '' : 's'}',
             icon: Icons.save_outlined,
             onPressed: parsed.valid.isEmpty || report != null ? null : _save,
           ),
@@ -195,19 +222,30 @@ class _AttendanceUploadScreenState extends State<AttendanceUploadScreen> {
               children: [
                 Text(
                   'Saved: ${report.imported}',
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.success),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.success,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   'Not in this hostel: ${report.failed}',
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.danger),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.danger,
+                  ),
                 ),
                 if (report.issues.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   for (final issue in report.issues.take(10))
                     Text(
                       'Line ${issue.row}: ${issue.message}',
-                      style: const TextStyle(fontSize: 12, color: AppColors.inkMuted),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.inkMuted,
+                      ),
                     ),
                 ],
               ],
