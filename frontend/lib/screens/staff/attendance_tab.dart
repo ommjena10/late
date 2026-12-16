@@ -25,6 +25,7 @@ class _AttendanceTabState extends State<AttendanceTab> {
   int _daysAgo = 0;
   String _room = 'All rooms';
   Map<String, AttendanceStatus> _draft = {};
+  bool _saving = false;
 
   String get _hostelName {
     final managed = appStore.managedHostels(widget.user);
@@ -39,11 +40,15 @@ class _AttendanceTabState extends State<AttendanceTab> {
   @override
   void initState() {
     super.initState();
-    _loadDraft();
+    _draft = Map.of(appStore.attendanceFor(_hostelName, _day));
+    _syncDraft();
   }
 
-  void _loadDraft() {
-    _draft = Map.of(appStore.attendanceFor(_hostelName, _day));
+  Future<void> _syncDraft() async {
+    await appStore.loadAttendanceSessionAsync(_hostelName, _day);
+    if (mounted) {
+      setState(() => _draft = Map.of(appStore.attendanceFor(_hostelName, _day)));
+    }
   }
 
   int _changedCount(String hostel) {
@@ -55,18 +60,21 @@ class _AttendanceTabState extends State<AttendanceTab> {
     return changed;
   }
 
-  void _save(String hostel) {
-    final saved = appStore.saveAttendance(
+  Future<void> _save(String hostel) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    final result = await appStore.saveAttendanceAsync(
       hostelName: hostel,
       day: _day,
       marks: Map.of(_draft),
       actor: widget.user,
     );
-    showAppMessage(
-      context,
-      saved == 0 ? 'Only the warden of this hostel can save attendance' : 'Saved $saved attendance records',
-    );
-    setState(_loadDraft);
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _draft = Map.of(appStore.attendanceFor(_hostelName, _day));
+    });
+    showAppMessage(context, result.message);
   }
 
   @override
@@ -105,10 +113,13 @@ class _AttendanceTabState extends State<AttendanceTab> {
                 options: const [0, 1, 2],
                 selected: _daysAgo,
                 labelOf: (d) => d == 0 ? 'Today' : (d == 1 ? 'Yesterday' : '2 days ago'),
-                onChanged: (d) => setState(() {
-                  _daysAgo = d;
-                  _loadDraft();
-                }),
+                onChanged: (d) {
+                  setState(() {
+                    _daysAgo = d;
+                    _draft = Map.of(appStore.attendanceFor(_hostelName, _day));
+                  });
+                  _syncDraft();
+                },
               ),
               const SizedBox(height: 12),
               FilterRow<String>(
@@ -199,9 +210,11 @@ class _AttendanceTabState extends State<AttendanceTab> {
               ),
               const SizedBox(height: 18),
               PrimaryButton(
-                label: changed == 0 ? 'Nothing to save' : 'Save attendance ($changed)',
+                label: _saving
+                    ? 'Saving...'
+                    : (changed == 0 ? 'Nothing to save' : 'Save attendance ($changed)'),
                 icon: Icons.save_outlined,
-                onPressed: changed == 0 ? null : () => _save(hostel),
+                onPressed: (changed == 0 || _saving) ? null : () => _save(hostel),
               ),
             ],
           ),

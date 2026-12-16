@@ -54,13 +54,23 @@ class ProfileTab extends StatelessWidget {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () {
+            onPressed: () async {
               final problem = _checkPassword(next.text, confirm.text);
+              if (problem != null) {
+                Navigator.of(dialogContext).pop();
+                showAppMessage(context, problem);
+                return;
+              }
+              final curr = current.text;
+              final nextPwd = next.text;
               Navigator.of(dialogContext).pop();
-              showAppMessage(
-                context,
-                problem ?? 'Password updated (demo: not yet saved to the server)',
+              final result = await appStore.changePasswordAsync(
+                currentPassword: curr,
+                newPassword: nextPwd,
               );
+              if (context.mounted) {
+                showAppMessage(context, result.message);
+              }
             },
             child: const Text('Update'),
           ),
@@ -176,7 +186,15 @@ class ProfileTab extends StatelessWidget {
                       : 'Set by the Super Admin',
                   value: appStore.settings.pushNotifications,
                   onChanged: canChangeSettings
-                      ? (v) => appStore.updateSettings(actor: me, pushNotifications: v)
+                      ? (v) async {
+                          final result = await appStore.updateSettingsAsync(
+                            actor: me,
+                            pushNotifications: v,
+                          );
+                          if (context.mounted && !result.ok) {
+                            showAppMessage(context, result.message);
+                          }
+                        }
                       : (_) {},
                 ),
               ),
@@ -184,7 +202,7 @@ class ProfileTab extends StatelessWidget {
               SecondaryButton(
                 label: 'Log out',
                 icon: Icons.logout,
-                onPressed: appStore.signOut,
+                onPressed: appStore.signOutAsync,
               ),
             ],
           ),

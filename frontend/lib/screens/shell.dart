@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/mock_store.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
@@ -50,7 +51,10 @@ class _RoleShellState extends State<RoleShell> {
         bottomNavigationBar: AppBottomNav(
           items: [for (final tab in _tabs) NavItem(icon: tab.icon, label: tab.label)],
           index: _index,
-          onSelected: (i) => setState(() => _index = i),
+          onSelected: (i) {
+            setState(() => _index = i);
+            appStore.refreshSessionData();
+          },
         ),
       ),
     );

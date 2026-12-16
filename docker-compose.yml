@@ -1,0 +1,61 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: hostel-postgres
+    environment:
+      POSTGRES_DB: ${NEON_DB:-hostel_db}
+      POSTGRES_USER: ${NEON_USER:-postgres}
+      POSTGRES_PASSWORD: ${NEON_PASSWORD:-postgres}
+    ports:
+      - "5432:5432"
+    volumes:
+      - hostel_pg_data:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${NEON_USER:-postgres} -d ${NEON_DB:-hostel_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: hostel-redis
+    ports:
+      - "6379:6379"
+    profiles: ["with-redis"]
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: hostel-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: 8080
+      NEON_HOST: postgres:5432
+      NEON_DB: ${NEON_DB:-hostel_db}
+      NEON_USER: ${NEON_USER:-postgres}
+      NEON_PASSWORD: ${NEON_PASSWORD:-postgres}
+      NEON_SSLMODE: disable
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      JWT_SECRET: ${JWT_SECRET:-Y2hhbmdlLXRoaXMtMjU2LWJpdC1zZWNyZXQta2V5LWluLXByb2R1Y3Rpb24tMjAyNg==}
+      BARCODE_HMAC_SECRET: ${BARCODE_HMAC_SECRET:-YmFyY29kZS1obWFjLXNlY3JldC1mb3ItZ2F0ZS1zY2FuLWNoYW5nZS1pbi1wcm9k}
+      APP_SEED_ENABLED: ${APP_SEED_ENABLED:-true}
+    ports:
+      - "8080:8080"
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: hostel-nginx
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    profiles: ["with-nginx"]
+
+volumes:
+  hostel_pg_data:

@@ -36,6 +36,12 @@ class _Launcher extends StatefulWidget {
 class _LauncherState extends State<_Launcher> {
   bool _splashDone = false;
 
+  @override
+  void initState() {
+    super.initState();
+    appStore.loadPublicHostels();
+  }
+
   void _replayIntro() => setState(() => _splashDone = false);
 
   @override

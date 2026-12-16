@@ -82,16 +82,11 @@ class _RegistrationCard extends StatelessWidget {
   final AppUser actor;
   final bool canApprove;
 
-  void _decide(BuildContext context, bool approve) {
-    final ok = appStore.decideRegistration(reg, approve, actor);
-    showAppMessage(
-      context,
-      !ok
-          ? 'You cannot decide this registration'
-          : approve
-              ? '${reg.name} approved'
-              : '${reg.name} rejected',
-    );
+  Future<void> _decide(BuildContext context, bool approve) async {
+    final result = await appStore.decideRegistrationAsync(reg, approve, actor);
+    if (context.mounted) {
+      showAppMessage(context, result.message);
+    }
   }
 
   @override

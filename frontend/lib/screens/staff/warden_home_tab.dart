@@ -37,14 +37,10 @@ class _WardenHomeTabState extends State<WardenHomeTab> {
     );
   }
 
-  void _decide(DataRequest request, RequestStatus status) {
-    final ok = appStore.decideDataRequest(request, status, widget.user);
-    final message = !ok
-        ? 'You cannot decide this request'
-        : status == RequestStatus.approved
-            ? 'Access granted for ${request.days} day(s)'
-            : 'Request rejected';
-    showAppMessage(context, message);
+  Future<void> _decide(DataRequest request, RequestStatus status) async {
+    final result = await appStore.decideDataRequestAsync(request, status, widget.user);
+    if (!mounted) return;
+    showAppMessage(context, result.message);
   }
 
   @override
@@ -326,13 +322,29 @@ class _AbsenceSheetState extends State<_AbsenceSheet> {
   late DateTime _from = _dayOf(DateTime.now());
   late DateTime _to = _from.add(const Duration(days: 2));
   String? _coverId;
+  List<AppUser>? _remoteCovers;
+  bool _submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCovers();
+  }
+
+  Future<void> _loadCovers() async {
+    final list = await appStore.fetchCoverSuggestionsAsync(widget.user, _from, _to);
+    if (mounted) {
+      setState(() => _remoteCovers = list);
+    }
+  }
 
   DateTime _dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
 
   /// Number of blocks between the absent warden's hostel and [hostelName].
   /// Block letters are read from "Block A", "Block B", ...
   int _blockDistance(int homeLetter, String hostelName) {
-    final letter = appStore.hostelNamed(hostelName).block.codeUnitAt(6);
+    final block = appStore.hostelNamed(hostelName).block;
+    final letter = block.isNotEmpty ? block.codeUnitAt(block.length - 1) : 65;
     return (letter - homeLetter).abs();
   }
 
@@ -353,30 +365,40 @@ class _AbsenceSheetState extends State<_AbsenceSheet> {
       }
       _coverId = null;
     });
+    await _loadCovers();
   }
 
-  void _confirm(AppUser cover) {
-    appStore.markAbsent(
+  Future<void> _confirm(AppUser cover) async {
+    if (_submitting) return;
+    setState(() => _submitting = true);
+    final result = await appStore.markAbsentAsync(
       warden: widget.user,
       from: _from,
       to: _to,
       cover: cover,
       actor: widget.user,
     );
+    if (!mounted) return;
+    setState(() => _submitting = false);
+    if (!result.ok) {
+      showAppMessage(context, result.message);
+      return;
+    }
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
     messenger.showSnackBar(
-      SnackBar(content: Text('${cover.name} will cover ${widget.user.hostel}')),
+      SnackBar(content: Text(result.message)),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final covers = appStore.suggestCovers(widget.user, _from, _to);
+    final covers = _remoteCovers ?? appStore.suggestCovers(widget.user, _from, _to);
     final selected = covers.isEmpty
         ? null
         : covers.firstWhere((c) => c.id == _coverId, orElse: () => covers.first);
-    final home = appStore.hostelNamed(widget.user.hostel).block.codeUnitAt(6);
+    final homeBlock = appStore.hostelNamed(widget.user.hostel).block;
+    final home = homeBlock.isNotEmpty ? homeBlock.codeUnitAt(homeBlock.length - 1) : 65;
 
     return SafeArea(
       child: Padding(

@@ -63,15 +63,16 @@ class _AttendanceUploadScreenState extends State<AttendanceUploadScreen> {
     });
   }
 
-  void _save() {
+  Future<void> _save() async {
     final parsed = _parsed;
     if (parsed == null || parsed.valid.isEmpty) return;
-    final report = appStore.importAttendance(
+    final report = await appStore.importAttendanceAsync(
       hostelName: widget.hostelName,
       day: widget.day,
       rows: parsed.valid,
       actor: widget.user,
     );
+    if (!mounted) return;
     setState(() => _report = report);
     showAppMessage(context, 'Saved ${report.imported} attendance records');
   }

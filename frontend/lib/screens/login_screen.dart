@@ -22,6 +22,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _idController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscure = true;
+  bool _submitting = false;
   UserRole _role = UserRole.student;
 
   @override
@@ -35,10 +36,19 @@ class _LoginScreenState extends State<LoginScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
-  void _signIn() {
-    // Demo mode: the selected role opens a seeded account.
-    // Replace with a POST to the Spring Boot login endpoint and store the JWT.
-    appStore.signIn(appStore.demoAccount(_role));
+  Future<void> _signIn() async {
+    if (_submitting) return;
+    setState(() => _submitting = true);
+    final result = await appStore.signInAsync(
+      identifier: _idController.text,
+      password: _passwordController.text,
+      fallbackRole: _role,
+    );
+    if (!mounted) return;
+    setState(() => _submitting = false);
+    if (!result.ok) {
+      _showMessage(result.message);
+    }
   }
 
   @override
@@ -138,7 +148,11 @@ class _LoginScreenState extends State<LoginScreen> {
                   ],
                 ),
                 const SizedBox(height: 28),
-                PrimaryButton(label: 'Log In', icon: Icons.arrow_forward, onPressed: _signIn),
+                PrimaryButton(
+                  label: _submitting ? 'Signing in...' : 'Log In',
+                  icon: Icons.arrow_forward,
+                  onPressed: _submitting ? null : _signIn,
+                ),
                 const SizedBox(height: 12),
                 SecondaryButton(
                   label: 'Create account',
@@ -159,7 +173,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Demo mode: pick a role to explore its screens. Real sign-in connects to the Spring Boot API.',
+                  'Enter credentials or pick a role to sign in via the Spring Boot API.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: AppColors.inkMuted, fontSize: 12),
                 ),

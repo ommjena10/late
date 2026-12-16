@@ -32,13 +32,18 @@ class _GuardScannerTabState extends State<GuardScannerTab> {
     super.dispose();
   }
 
-  void _handleCode(String code) {
+  Future<void> _handleCode(String code) async {
     if (_busy) return;
     _busy = true;
-    final scan = appStore.scanBarcode(code, entering: _entering, guard: widget.user.name);
+    final res = await appStore.scanBarcodeAsync(
+      code,
+      entering: _entering,
+      guard: widget.user.name,
+    );
+    if (!mounted) return;
     setState(() {
-      _last = scan;
-      _unknown = scan == null;
+      _last = res.scan;
+      _unknown = res.scan == null;
     });
     // A short cooldown so one barcode is not read twice by accident.
     Future<void>.delayed(const Duration(seconds: 2), () {
@@ -52,12 +57,22 @@ class _GuardScannerTabState extends State<GuardScannerTab> {
     if (code != null) _handleCode(code);
   }
 
-  void _simulate() {
-    final scan = appStore.simulateScan(entering: _entering, guard: widget.user.name);
+  Future<void> _simulate() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final res = await appStore.simulateScanAsync(
+      entering: _entering,
+      guard: widget.user.name,
+    );
+    if (!mounted) return;
     setState(() {
-      _last = scan;
+      _last = res.scan;
       _unknown = false;
+      _busy = false;
     });
+    if (res.error != null) {
+      showAppMessage(context, res.error!);
+    }
   }
 
   @override
@@ -170,13 +185,23 @@ class _ResultCard extends StatelessWidget {
       );
     }
     final ok = current.allowed;
+    final isOrange = current.statusColor == 'ORANGE';
+    final bg = !ok
+        ? AppColors.dangerSoft
+        : (isOrange ? AppColors.accentSoft : AppColors.successSoft);
     final details = StringBuffer()
       ..write('${current.student.name} · ${current.student.code} · Room ${current.student.room}');
-    if (current.reason != null) details.write('\n${current.reason}');
+    if (current.reason != null && current.reason!.isNotEmpty) {
+      details.write('\n${current.reason}');
+    }
     return _card(
-      background: ok ? AppColors.successSoft : AppColors.dangerSoft,
-      icon: ok ? Icons.check_circle_outline : Icons.block,
-      title: ok ? 'Access allowed' : 'Access blocked',
+      background: bg,
+      icon: ok
+          ? (isOrange ? Icons.schedule : Icons.check_circle_outline)
+          : Icons.block,
+      title: ok
+          ? (isOrange ? 'Late entry approved' : 'Access allowed')
+          : 'Access blocked',
       subtitle: details.toString(),
     );
   }

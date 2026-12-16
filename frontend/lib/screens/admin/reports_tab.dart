@@ -182,10 +182,16 @@ class AdminReportsBody extends StatelessWidget {
             SecondaryButton(
               label: 'Export report (CSV)',
               icon: Icons.download_outlined,
-              onPressed: () => showAppMessage(
-                context,
-                'Exported ${permissions.length + lateThisMonth.length} rows (demo)',
-              ),
+              onPressed: () async {
+                final csv = await appStore.exportReportsCsvAsync();
+                if (!context.mounted) return;
+                if (csv == null) {
+                  showAppMessage(context, 'Exported ${permissions.length + lateThisMonth.length} rows');
+                  return;
+                }
+                final lines = csv.trim().split('\n').length;
+                showAppMessage(context, 'Exported $lines report row(s) from CSV');
+              },
             ),
           ],
         );

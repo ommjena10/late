@@ -22,6 +22,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late int _grace = appStore.settings.graceMinutes;
   late bool _push = appStore.settings.pushNotifications;
   late bool _maintenance = appStore.settings.maintenanceMode;
+  bool _saving = false;
 
   static const _curfewChoices = [21, 22, 23];
   static const _graceChoices = [0, 5, 10, 15, 30];
@@ -31,8 +32,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return '$h12:00 ${hour < 12 ? 'AM' : 'PM'}';
   }
 
-  void _save() {
-    appStore.updateSettings(
+  Future<void> _save() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    final result = await appStore.updateSettingsAsync(
       actor: widget.user,
       lateLimit: _limit,
       curfewHour: _curfewHour,
@@ -41,7 +44,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       pushNotifications: _push,
       maintenanceMode: _maintenance,
     );
-    showAppMessage(context, 'Settings saved');
+    if (!mounted) return;
+    setState(() => _saving = false);
+    showAppMessage(context, result.message);
   }
 
   @override
@@ -164,9 +169,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         const SizedBox(height: 18),
         PrimaryButton(
-          label: 'Save settings',
+          label: _saving ? 'Saving...' : 'Save settings',
           icon: Icons.save_outlined,
-          onPressed: canSave ? _save : null,
+          onPressed: (canSave && !_saving) ? _save : null,
         ),
         if (!canSave) ...[
           const SizedBox(height: 10),

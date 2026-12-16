@@ -31,6 +31,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
   late DateTime _from = _dayOf(DateTime.now());
   late DateTime _to = _from;
   TimeOfDay? _arrival;
+  bool _submitting = false;
 
   @override
   void dispose() {
@@ -75,16 +76,22 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
     return '$hour12:$minute ${t.period == DayPeriod.am ? 'AM' : 'PM'}';
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_submitting) return;
     final arrival = _arrival;
-    final result = appStore.submitRequest(
+    setState(() => _submitting = true);
+    final result = await appStore.submitRequestAsync(
       student: widget.user,
       type: _type,
       from: _from,
       to: _isLate ? _from : _to,
       reason: _reason.text,
       arrivalTime: _isLate && arrival != null ? _formatArrival(arrival) : '',
+      arrivalHour: _isLate ? arrival?.hour : null,
+      arrivalMinute: _isLate ? arrival?.minute : null,
     );
+    if (!mounted) return;
+    setState(() => _submitting = false);
     if (!result.ok) {
       showAppMessage(context, result.message);
       return;
@@ -194,7 +201,11 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
           style: TextStyle(fontSize: 12, color: AppColors.inkMuted),
         ),
         const SizedBox(height: 22),
-        PrimaryButton(label: 'Submit request', icon: Icons.check, onPressed: _submit),
+        PrimaryButton(
+          label: _submitting ? 'Submitting...' : 'Submit request',
+          icon: Icons.check,
+          onPressed: _submitting ? null : _submit,
+        ),
       ],
     );
   }

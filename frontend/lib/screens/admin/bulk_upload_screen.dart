@@ -106,10 +106,11 @@ class _BulkUploadBodyState extends State<BulkUploadBody> {
       _importing = true;
       _progress = 0;
     });
-    final report = await appStore.importStudentsInBatches(
-      parsed.valid,
+    final report = await appStore.importStudentsCsvAsync(
+      fileName: _fileName ?? 'students.csv',
+      csvContent: _csv,
+      fallbackRows: parsed.valid,
       actor: widget.user,
-      batchSize: 500,
       onProgress: (p) {
         if (mounted) setState(() => _progress = p);
       },
@@ -119,6 +120,30 @@ class _BulkUploadBodyState extends State<BulkUploadBody> {
       _importing = false;
       _report = report;
     });
+  }
+
+  Future<void> _showErrorsCsv() async {
+    final csv = await appStore.fetchImportErrorsCsvAsync();
+    if (!mounted) return;
+    if (csv == null || csv.trim().isEmpty) {
+      showAppMessage(context, 'No error CSV available from server');
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Failed rows CSV'),
+        content: SingleChildScrollView(
+          child: SelectableText(csv, style: const TextStyle(fontSize: 12, height: 1.4)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showTemplate() {
@@ -305,6 +330,14 @@ class _BulkUploadBodyState extends State<BulkUploadBody> {
               ),
               if (report.issues.isNotEmpty) ...[
                 const SizedBox(height: 12),
+                if (appStore.lastImportJobId != null) ...[
+                  SecondaryButton(
+                    label: 'Download failed rows CSV',
+                    icon: Icons.download_outlined,
+                    onPressed: _showErrorsCsv,
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 LoadMoreList<ImportIssue>(
                   items: report.issues,
                   pageSize: 20,

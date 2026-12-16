@@ -77,22 +77,53 @@ class _RequestTile extends StatelessWidget {
 
   final LeaveRequest request;
 
+  Future<void> _cancel(BuildContext context) async {
+    final result = await appStore.cancelRequestAsync(request);
+    if (context.mounted) {
+      showAppMessage(context, result.message);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final notes = <String>[];
     if (request.type == RequestType.lateEntry && request.arrivalTime.isNotEmpty) {
       notes.add('Expected back at ${request.arrivalTime}');
     }
+    if (request.backendStatus == 'CANCELLED') {
+      notes.add('Cancelled');
+    }
     if (request.decisionNote.isNotEmpty) {
       notes.add('Note from ${request.decidedBy}: ${request.decisionNote}');
     }
+    final isPending = request.status == RequestStatus.pending;
+
     return RequestCard(
       request: request,
-      footer: notes.isEmpty
+      footer: (notes.isEmpty && !isPending)
           ? null
-          : Text(
-              notes.join('\n'),
-              style: const TextStyle(fontSize: 12, height: 1.4, color: AppColors.inkMuted),
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (notes.isNotEmpty)
+                  Text(
+                    notes.join('\n'),
+                    style: const TextStyle(fontSize: 12, height: 1.4, color: AppColors.inkMuted),
+                  ),
+                if (isPending) ...[
+                  if (notes.isNotEmpty) const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => _cancel(context),
+                      child: const Text(
+                        'Cancel request',
+                        style: TextStyle(color: AppColors.danger, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
     );
   }

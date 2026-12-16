@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models/models.dart';
+import '../services/api_client.dart';
 import '../utils/validators.dart';
 import 'csv_import.dart';
+
+part 'api_store.dart';
 
 const _sharedAmenities = [
   Amenity('Free Wi-Fi', Icons.wifi),
@@ -119,6 +124,20 @@ class WardenAbsence {
   final AppUser cover;
 
   String get hostel => warden.hostel;
+}
+
+class CrossHostelDataBundle {
+  const CrossHostelDataBundle({
+    required this.request,
+    required this.roster,
+    required this.gateLogs,
+    required this.leaves,
+  });
+
+  final DataRequest request;
+  final List<AppUser> roster;
+  final List<GateScan> gateLogs;
+  final List<LeaveRequest> leaves;
 }
 
 /// Outcome of an action, with a message the screen can show.
@@ -337,6 +356,8 @@ class MockStore extends ChangeNotifier {
 
   int outsideCountFor(String hostelName) =>
       studentsOf(hostelName).where(isOutside).length;
+
+  int studentCountFor(String hostelName) => studentsOf(hostelName).length;
 
   List<LeaveRequest> pendingForHostel(String hostelName) => _requests
       .where((r) => r.status == RequestStatus.pending && r.student.hostel == hostelName)
@@ -1223,7 +1244,379 @@ class MockStore extends ChangeNotifier {
       AuditLog(at: now.subtract(const Duration(days: 1)), actor: 'Dr. Meera Iyer', action: 'Approved late entry for Aarav Sharma'),
     ]);
   }
+
+  // ------------------------------------------------------------ async API contract (overridden by ApiStore)
+
+  bool get isRemoteMode => false;
+  bool get isBusy => false;
+  String get apiBaseUrl => '';
+
+  Future<void> loadPublicHostels() async {}
+
+  Future<void> refreshSessionData() async {}
+
+  Future<RequestResult> signInAsync({
+    required String identifier,
+    required String password,
+    UserRole? fallbackRole,
+  }) async {
+    final cleanId = identifier.trim();
+    if (cleanId.isNotEmpty) {
+      final match = _users.where((u) => u.code.toUpperCase() == cleanId.toUpperCase() || u.contact.toLowerCase() == cleanId.toLowerCase()).toList();
+      if (match.isNotEmpty) {
+        signIn(match.first);
+        return const RequestResult(true, 'Signed in');
+      }
+      return const RequestResult(false, 'User not found in offline demo');
+    }
+    if (fallbackRole != null) {
+      signIn(demoAccount(fallbackRole));
+      return const RequestResult(true, 'Signed in');
+    }
+    return const RequestResult(false, 'Enter roll no / staff ID and password');
+  }
+
+  Future<void> signOutAsync() async => signOut();
+
+  Future<RequestResult> changePasswordAsync({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    return const RequestResult(true, 'Password updated (offline demo mode)');
+  }
+
+  Future<RequestResult> submitRegistrationAsync({
+    required UserRole role,
+    required String name,
+    required String code,
+    required String hostel,
+    required String room,
+    required String branch,
+    required String yearSem,
+    required String contact,
+    required String clubName,
+    required String password,
+  }) async {
+    if (password.length < 6) {
+      return const RequestResult(false, 'Password must be at least 6 characters');
+    }
+    return submitRegistration(
+      role: role,
+      name: name,
+      code: code,
+      hostel: hostel,
+      room: room,
+      branch: branch,
+      yearSem: yearSem,
+      contact: contact,
+      clubName: clubName,
+    );
+  }
+
+  Future<RequestResult> decideRegistrationAsync(Registration reg, bool approve, AppUser actor) async {
+    final ok = decideRegistration(reg, approve, actor);
+    return RequestResult(
+      ok,
+      !ok
+          ? 'You cannot decide this registration'
+          : approve
+              ? '${reg.name} approved'
+              : '${reg.name} rejected',
+    );
+  }
+
+  Future<RequestResult> addHostelAsync({
+    required String name,
+    required String block,
+    required String warden,
+    required AppUser actor,
+  }) async {
+    final before = _hostels.length;
+    addHostel(name: name, block: block, warden: warden, actor: actor);
+    if (_hostels.length > before) {
+      return RequestResult(true, 'Added hostel ${name.trim()}');
+    }
+    return const RequestResult(false, 'Could not add hostel');
+  }
+
+  Future<RequestResult> assignRoleAsync(AppUser target, UserRole role, AppUser actor) async {
+    assignRole(target, role, actor);
+    return RequestResult(true, 'Assigned ${role.shortLabel} role');
+  }
+
+  Future<RequestResult> setPermissionAsync(AppUser target, AppPermission perm, bool granted, AppUser actor) async {
+    setPermission(target, perm, granted, actor);
+    return const RequestResult(true, 'Updated permission');
+  }
+
+  Future<RequestResult> setActiveAsync(AppUser target, bool active, AppUser actor) async {
+    setActive(target, active, actor);
+    return RequestResult(true, active ? 'Account activated' : 'Account deactivated');
+  }
+
+  Future<RequestResult> rotateJwtKeyAsync(AppUser actor) async {
+    rotateJwtKey(actor);
+    return RequestResult(true, 'Signing key rotated to v$_jwtKeyVersion');
+  }
+
+  Future<RequestResult> updateSettingsAsync({
+    required AppUser actor,
+    int? lateLimit,
+    int? curfewHour,
+    int? curfewMinute,
+    int? graceMinutes,
+    bool? pushNotifications,
+    bool? maintenanceMode,
+  }) async {
+    updateSettings(
+      actor: actor,
+      lateLimit: lateLimit,
+      curfewHour: curfewHour,
+      curfewMinute: curfewMinute,
+      graceMinutes: graceMinutes,
+      pushNotifications: pushNotifications,
+      maintenanceMode: maintenanceMode,
+    );
+    return const RequestResult(true, 'Settings saved');
+  }
+
+  Future<BarcodePass?> fetchMyBarcodePass(AppUser user) async => BarcodePass(
+        registrationNumber: user.code,
+        studentName: user.name,
+        hostelName: user.hostel,
+        roomNumber: user.room,
+        qrPayload: user.code,
+        issuedAt: _nowTime,
+      );
+
+  Future<RequestResult> submitRequestAsync({
+    required AppUser student,
+    required RequestType type,
+    required DateTime from,
+    required DateTime to,
+    required String reason,
+    String arrivalTime = '',
+    int? arrivalHour,
+    int? arrivalMinute,
+    bool emergencyOverride = false,
+    String overrideReason = '',
+  }) async {
+    return submitRequest(
+      student: student,
+      type: type,
+      from: from,
+      to: to,
+      reason: reason,
+      arrivalTime: arrivalTime,
+    );
+  }
+
+  Future<RequestResult> cancelRequestAsync(LeaveRequest request) async {
+    if (request.status != RequestStatus.pending) {
+      return const RequestResult(false, 'Only pending requests can be cancelled');
+    }
+    request.status = RequestStatus.rejected;
+    request.decisionNote = 'Cancelled by student';
+    notifyListeners();
+    return const RequestResult(true, 'Request cancelled');
+  }
+
+  Future<RequestResult> decideRequestAsync(
+    LeaveRequest request,
+    RequestStatus status,
+    AppUser actor, {
+    String note = '',
+    bool emergencyOverride = false,
+    String overrideReason = '',
+  }) async {
+    final ok = decide(request, status, actor, note: note);
+    return RequestResult(
+      ok,
+      !ok
+          ? 'You cannot decide this request'
+          : status == RequestStatus.approved
+              ? 'Approved for ${request.student.name}'
+              : 'Rejected. ${request.student.name} has been told.',
+    );
+  }
+
+  Future<({GateScan? scan, String? error})> scanBarcodeAsync(
+    String code, {
+    required bool entering,
+    String guard = 'Gate',
+  }) async {
+    final scan = scanBarcode(code, entering: entering, guard: guard);
+    return (scan: scan, error: scan == null ? 'Unknown barcode' : null);
+  }
+
+  Future<({GateScan? scan, String? error})> scanStudentAsync(
+    AppUser student, {
+    required bool entering,
+    String guard = 'Gate',
+    String? correctionReason,
+  }) async {
+    final scan = scanStudent(student, entering: entering, guard: guard);
+    return (scan: scan, error: null);
+  }
+
+  Future<({GateScan? scan, String? error})> simulateScanAsync({
+    required bool entering,
+    String guard = 'Gate',
+  }) async {
+    final scan = simulateScan(entering: entering, guard: guard);
+    return (scan: scan, error: null);
+  }
+
+  Future<List<AppUser>> searchStudentsAsync(String query, {String? hostel}) async {
+    return searchStudents(query, hostel: hostel);
+  }
+
+  Future<void> loadAttendanceSessionAsync(String hostelName, DateTime day) async {}
+
+  Future<Map<String, AttendanceTotals>> fetchAttendanceReportAsync({
+    required String hostelName,
+    required String view,
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    if (view == 'hostel') {
+      final result = <String, AttendanceTotals>{};
+      for (final name in _currentUser == null ? <String>[] : managedHostels(_currentUser!)) {
+        result[name] = totalsFor(studentsOf(name), from, to);
+      }
+      return result;
+    }
+    if (view == 'room') {
+      return {
+        for (final room in roomsOf(hostelName))
+          'Room $room': totalsFor(studentsInRoom(hostelName, room), from, to),
+      };
+    }
+    return {
+      for (final st in studentsOf(hostelName))
+        '${st.name} · ${st.code}': studentAttendance(st, from, to),
+    };
+  }
+
+  Future<RequestResult> saveAttendanceAsync({
+    required String hostelName,
+    required DateTime day,
+    required Map<String, AttendanceStatus> marks,
+    required AppUser actor,
+    String? correctionReason,
+  }) async {
+    final saved = saveAttendance(hostelName: hostelName, day: day, marks: marks, actor: actor);
+    return RequestResult(
+      saved > 0,
+      saved == 0
+          ? 'Only the warden of this hostel can save attendance'
+          : 'Saved $saved attendance records',
+    );
+  }
+
+  Future<ImportReport> importAttendanceAsync({
+    required String hostelName,
+    required DateTime day,
+    required List<AttendanceImportRow> rows,
+    required AppUser actor,
+  }) async {
+    return importAttendance(hostelName: hostelName, day: day, rows: rows, actor: actor);
+  }
+
+  Future<ImportReport> importStudentsCsvAsync({
+    required String fileName,
+    required String csvContent,
+    required List<StudentImportRow> fallbackRows,
+    required AppUser actor,
+    void Function(double progress)? onProgress,
+  }) async {
+    return importStudentsInBatches(fallbackRows, actor: actor, onProgress: onProgress);
+  }
+
+  Future<List<AppUser>> fetchCoverSuggestionsAsync(
+    AppUser absent,
+    DateTime from,
+    DateTime to,
+  ) async {
+    return suggestCovers(absent, from, to);
+  }
+
+  Future<RequestResult> markAbsentAsync({
+    required AppUser warden,
+    required DateTime from,
+    required DateTime to,
+    required AppUser cover,
+    required AppUser actor,
+    String? reason,
+  }) async {
+    markAbsent(warden: warden, from: from, to: to, cover: cover, actor: actor);
+    return RequestResult(true, '${cover.name} will cover ${warden.hostel}');
+  }
+
+  Future<RequestResult> submitDataRequestAsync({
+    required AppUser requester,
+    required String targetHostel,
+    required DataScope scope,
+    required int days,
+    required String reason,
+  }) async {
+    submitDataRequest(
+      requester: requester,
+      targetHostel: targetHostel,
+      scope: scope,
+      days: days,
+      reason: reason,
+    );
+    return const RequestResult(true, 'Data request submitted');
+  }
+
+  Future<RequestResult> decideDataRequestAsync(
+    DataRequest request,
+    RequestStatus status,
+    AppUser actor,
+  ) async {
+    final ok = decideDataRequest(request, status, actor);
+    return RequestResult(
+      ok,
+      !ok
+          ? 'You cannot decide this request'
+          : status == RequestStatus.approved
+              ? 'Access granted for ${request.days} day(s)'
+              : 'Request rejected',
+    );
+  }
+
+  Future<CrossHostelDataBundle?> fetchCrossHostelDataAsync(DataRequest request) async {
+    return CrossHostelDataBundle(
+      request: request,
+      roster: studentsOf(request.targetHostel),
+      gateLogs: scansFor(request.targetHostel),
+      leaves: requestsForHostel(request.targetHostel),
+    );
+  }
+
+  Future<String?> exportAuditLogsCsvAsync({String query = ''}) async => null;
+
+  Future<String?> exportAttendanceReportCsvAsync({
+    required String hostelName,
+    required String view,
+    required DateTime from,
+    required DateTime to,
+  }) async =>
+      null;
+
+  Future<String?> exportReportsCsvAsync() async => null;
+
+  String? get lastImportJobId => null;
+
+  Future<String?> fetchImportErrorsCsvAsync([String? jobId]) async => null;
+
+  Future<void> markAllReadAsync(AppUser user) async => markAllRead(user);
+
+  Future<void> markReadAsync(AppNotice notice) async => markRead(notice);
 }
 
+const bool _useMockStore = bool.fromEnvironment('USE_MOCK_STORE');
+
 /// The store used by the app. Tests create their own [MockStore] with a fixed clock.
-final appStore = MockStore();
+final MockStore appStore = _useMockStore ? MockStore() : ApiStore();

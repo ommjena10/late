@@ -25,3 +25,5 @@ application-local.yml
 # Logs
 logs/
 *.log
+.neon
+node_modules/

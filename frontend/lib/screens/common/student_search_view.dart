@@ -63,7 +63,12 @@ class _StudentSearchViewState extends State<StudentSearchView> {
               controller: _search,
               hint: 'Name, registration number or room',
               icon: Icons.search,
-              onChanged: (v) => setState(() => _query = v),
+              onChanged: (v) {
+                setState(() => _query = v);
+                if (v.trim().length >= 2) {
+                  appStore.searchStudentsAsync(v, hostel: widget.hostel);
+                }
+              },
             ),
             const SizedBox(height: 8),
             Text(
@@ -149,8 +154,18 @@ class _StudentSheet extends StatelessWidget {
   final AppUser actor;
   final bool guardMode;
 
-  void _record(BuildContext context, bool entering) {
-    final scan = appStore.scanStudent(student, entering: entering, guard: actor.name);
+  Future<void> _record(BuildContext context, bool entering) async {
+    final res = await appStore.scanStudentAsync(
+      student,
+      entering: entering,
+      guard: actor.name,
+    );
+    if (!context.mounted) return;
+    final scan = res.scan;
+    if (scan == null) {
+      showAppMessage(context, res.error ?? 'Could not record gate event');
+      return;
+    }
     showAppMessage(
       context,
       scan.allowed

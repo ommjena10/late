@@ -154,6 +154,11 @@ class LeaveRequest {
     this.arrivalTime = '',
     this.status = RequestStatus.pending,
     DateTime? createdAt,
+    this.usedThisMonth,
+    this.monthlyLimit,
+    this.arrivedToday = false,
+    this.emergencyOverride = false,
+    this.backendStatus = '',
   }) : createdAt = createdAt ?? DateTime.now();
 
   final String id;
@@ -168,6 +173,11 @@ class LeaveRequest {
   /// Late entry only: the expected arrival time, e.g. "10:30 PM".
   final String arrivalTime;
   final DateTime createdAt;
+  final int? usedThisMonth;
+  final int? monthlyLimit;
+  final bool arrivedToday;
+  final bool emergencyOverride;
+  final String backendStatus;
   RequestStatus status;
   String decisionNote = '';
   String decidedBy = '';
@@ -210,6 +220,7 @@ class GateScan {
     required this.allowed,
     this.reason,
     this.guard = 'Gate',
+    this.statusColor = '',
   });
 
   final AppUser student;
@@ -222,6 +233,27 @@ class GateScan {
 
   /// The guard who recorded the scan.
   final String guard;
+
+  /// GREEN (allowed), ORANGE (approved late entry / warning), RED (blocked).
+  final String statusColor;
+}
+
+class BarcodePass {
+  const BarcodePass({
+    required this.registrationNumber,
+    required this.studentName,
+    required this.hostelName,
+    required this.roomNumber,
+    required this.qrPayload,
+    required this.issuedAt,
+  });
+
+  final String registrationNumber;
+  final String studentName;
+  final String hostelName;
+  final String roomNumber;
+  final String qrPayload;
+  final DateTime issuedAt;
 }
 
 class AuditLog {

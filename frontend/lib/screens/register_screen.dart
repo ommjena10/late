@@ -29,7 +29,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
   UserRole _role = UserRole.student;
   String _hostel = kHostel.name;
   bool _submitted = false;
+  bool _submitting = false;
   String _message = '';
+
+  @override
+  void initState() {
+    super.initState();
+    appStore.loadPublicHostels();
+  }
 
   @override
   void dispose() {
@@ -51,7 +58,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   bool get _isStudent => _role == UserRole.student;
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_submitting) return;
     if (_password.text.length < 6) {
       showAppMessage(context, 'Password must be at least 6 characters');
       return;
@@ -60,7 +68,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
       showAppMessage(context, 'The passwords do not match');
       return;
     }
-    final result = appStore.submitRegistration(
+    setState(() => _submitting = true);
+    final result = await appStore.submitRegistrationAsync(
       role: _role,
       name: _name.text,
       code: _code.text,
@@ -70,7 +79,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
       yearSem: _yearSem.text,
       contact: _contact.text,
       clubName: _club.text,
+      password: _password.text,
     );
+    if (!mounted) return;
+    setState(() => _submitting = false);
     if (!result.ok) {
       showAppMessage(context, result.message);
       return;
@@ -204,7 +216,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
           obscure: true,
         ),
         const SizedBox(height: 22),
-        PrimaryButton(label: 'Submit for approval', icon: Icons.check, onPressed: _submit),
+        PrimaryButton(
+          label: _submitting ? 'Submitting...' : 'Submit for approval',
+          icon: Icons.check,
+          onPressed: _submitting ? null : _submit,
+        ),
         const SizedBox(height: 12),
         const Text(
           'A Super Admin or Faculty member approves every new account before it can sign in.',

@@ -40,8 +40,10 @@ class SuperAdminHomeTab extends StatelessWidget {
       ),
     );
     if (confirmed != true || !context.mounted) return;
-    appStore.rotateJwtKey(user);
-    showAppMessage(context, 'Signing key rotated to v${appStore.jwtKeyVersion}');
+    final result = await appStore.rotateJwtKeyAsync(user);
+    if (context.mounted) {
+      showAppMessage(context, result.message);
+    }
   }
 
   @override
@@ -420,7 +422,10 @@ class _UserEditor extends StatelessWidget {
                           label: role.shortLabel,
                           selected: role == current.role,
                           onTap: isSuperAdmin
-                              ? () => appStore.assignRole(current, role, actor)
+                              ? () async {
+                                  final r = await appStore.assignRoleAsync(current, role, actor);
+                                  if (context.mounted && !r.ok) showAppMessage(context, r.message);
+                                }
                               : null,
                         ),
                     ],
@@ -436,7 +441,10 @@ class _UserEditor extends StatelessWidget {
                           : 'Not granted',
                       value: appStore.hasPermission(current, perm),
                       onChanged: isSuperAdmin
-                          ? (v) => appStore.setPermission(current, perm, v, actor)
+                          ? (v) async {
+                              final r = await appStore.setPermissionAsync(current, perm, v, actor);
+                              if (context.mounted && !r.ok) showAppMessage(context, r.message);
+                            }
                           : (_) {},
                     ),
                   const SizedBox(height: 8),
@@ -447,7 +455,10 @@ class _UserEditor extends StatelessWidget {
                         : 'Sign-in is blocked',
                     value: current.active,
                     onChanged: isSuperAdmin
-                        ? (v) => appStore.setActive(current, v, actor)
+                        ? (v) async {
+                            final r = await appStore.setActiveAsync(current, v, actor);
+                            if (context.mounted && !r.ok) showAppMessage(context, r.message);
+                          }
                         : (_) {},
                   ),
                   const SizedBox(height: 18),
@@ -540,7 +551,16 @@ class _SuperAdminLogsTabState extends State<SuperAdminLogsTab> {
                     ),
                   ),
                   TextButton(
-                    onPressed: () => showAppMessage(context, 'Exported ${items.length} log lines (demo)'),
+                    onPressed: () async {
+                      final csv = await appStore.exportAuditLogsCsvAsync(query: _query.trim());
+                      if (!context.mounted) return;
+                      if (csv == null) {
+                        showAppMessage(context, 'Exported ${items.length} log lines');
+                        return;
+                      }
+                      final lines = csv.trim().split('\n').length;
+                      showAppMessage(context, 'Exported $lines audit log line(s) from CSV');
+                    },
                     child: const Text('Export'),
                   ),
                 ],

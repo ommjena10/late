@@ -66,7 +66,9 @@ class _StudentHistoryBodyState extends State<StudentHistoryBody> {
     return ListenableBuilder(
       listenable: appStore,
       builder: (context, child) {
-        final all = appStore.scans.where((s) => s.student.id == widget.user.id).toList();
+        final all = appStore.scans
+            .where((s) => s.student.id == widget.user.id || s.student.code == widget.user.code)
+            .toList();
         final cutoff = DateTime.now().subtract(const Duration(days: 30));
         final recent = all.where((s) => s.at.isAfter(cutoff)).toList();
         final entries = recent.where((s) => s.entering && s.allowed).length;

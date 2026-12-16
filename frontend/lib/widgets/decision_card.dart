@@ -21,18 +21,64 @@ class DecisionCard extends StatelessWidget {
   final AppUser actor;
   final Widget? detail;
 
-  void _apply(BuildContext context, RequestStatus status, String note) {
-    final ok = appStore.decide(request, status, actor, note: note);
-    if (!ok) {
-      showAppMessage(context, 'You cannot decide this request');
+  Future<void> _apply(
+    BuildContext context,
+    RequestStatus status,
+    String note, {
+    bool emergencyOverride = false,
+    String overrideReason = '',
+  }) async {
+    final result = await appStore.decideRequestAsync(
+      request,
+      status,
+      actor,
+      note: note,
+      emergencyOverride: emergencyOverride,
+      overrideReason: overrideReason,
+    );
+    if (!context.mounted) return;
+    if (!result.ok &&
+        status == RequestStatus.approved &&
+        request.type == RequestType.lateEntry &&
+        !emergencyOverride &&
+        result.message.toLowerCase().contains('override')) {
+      final ctrl = TextEditingController();
+      final reason = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Monthly quota reached'),
+          content: TextField(
+            controller: ctrl,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              hintText: 'Emergency override reason (at least 5 characters)',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(ctrl.text),
+              child: const Text('Override & Approve'),
+            ),
+          ],
+        ),
+      );
+      ctrl.dispose();
+      if (reason != null && reason.trim().isNotEmpty && context.mounted) {
+        await _apply(
+          context,
+          RequestStatus.approved,
+          note,
+          emergencyOverride: true,
+          overrideReason: reason.trim(),
+        );
+      }
       return;
     }
-    showAppMessage(
-      context,
-      status == RequestStatus.approved
-          ? 'Approved for ${request.student.name}'
-          : 'Rejected. ${request.student.name} has been told.',
-    );
+    showAppMessage(context, result.message);
   }
 
   Future<void> _reject(BuildContext context) async {

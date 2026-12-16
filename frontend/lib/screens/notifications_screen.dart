@@ -23,7 +23,7 @@ class NotificationsScreen extends StatelessWidget {
           title: 'Notifications',
           actions: [
             TextButton(
-              onPressed: () => appStore.markAllRead(user),
+              onPressed: () => appStore.markAllReadAsync(user),
               child: const Text('Mark all read'),
             ),
           ],
@@ -73,7 +73,7 @@ class _NoticeTile extends StatelessWidget {
     };
 
     return GestureDetector(
-      onTap: () => appStore.markRead(notice),
+      onTap: () => appStore.markReadAsync(notice),
       child: AppCard(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,

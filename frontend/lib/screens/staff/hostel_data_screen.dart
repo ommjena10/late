@@ -8,18 +8,42 @@ import '../../widgets/common.dart';
 import '../../widgets/request_card.dart';
 
 /// Read-only view of one hostel's data, for an approved request that is still active.
-class HostelDataScreen extends StatelessWidget {
+class HostelDataScreen extends StatefulWidget {
   const HostelDataScreen({super.key, required this.request});
 
   final DataRequest request;
 
   @override
+  State<HostelDataScreen> createState() => _HostelDataScreenState();
+}
+
+class _HostelDataScreenState extends State<HostelDataScreen> {
+  CrossHostelDataBundle? _bundle;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final data = await appStore.fetchCrossHostelDataAsync(widget.request);
+    if (!mounted) return;
+    setState(() {
+      _bundle = data;
+      _loading = false;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final request = widget.request;
     return ListenableBuilder(
       listenable: appStore,
       builder: (context, child) {
         final hostelName = request.targetHostel;
-        final allowed = appStore.hasDataAccess(request.requester, hostelName);
+        final allowed = appStore.hasDataAccess(request.requester, hostelName) || _bundle != null;
         final expires = request.expiresAt;
 
         return Scaffold(
@@ -71,7 +95,9 @@ class HostelDataScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 20),
-                if (!allowed)
+                if (_loading)
+                  const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
+                else if (!allowed)
                   const EmptyState(
                     icon: Icons.lock_outline,
                     message: 'Access has ended. Ask the warden again if you still need it.',
@@ -87,21 +113,23 @@ class HostelDataScreen extends StatelessWidget {
   }
 
   List<Widget> _content(String hostelName) {
+    final request = widget.request;
+    final bundle = _bundle;
     return switch (request.scope) {
       DataScope.roster => [
-          for (final student in appStore.studentsOf(hostelName)) ...[
+          for (final student in (bundle?.roster ?? appStore.studentsOf(hostelName))) ...[
             _RosterTile(student: student),
             const SizedBox(height: 10),
           ],
         ],
       DataScope.gateLogs => [
-          for (final scan in appStore.scansFor(hostelName).take(30)) ...[
+          for (final scan in (bundle?.gateLogs ?? appStore.scansFor(hostelName)).take(30)) ...[
             ScanTile(scan: scan),
             const SizedBox(height: 10),
           ],
         ],
       DataScope.leaves => [
-          for (final r in appStore.requests.where((r) => r.student.hostel == hostelName)) ...[
+          for (final r in (bundle?.leaves ?? appStore.requests.where((r) => r.student.hostel == hostelName))) ...[
             RequestCard(request: r, showStudent: true),
             const SizedBox(height: 10),
           ],

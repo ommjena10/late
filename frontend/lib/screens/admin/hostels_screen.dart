@@ -34,14 +34,20 @@ class HostelsScreen extends StatelessWidget {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () {
-              appStore.addHostel(
-                name: name.text,
-                block: block.text,
-                warden: warden.text,
+            onPressed: () async {
+              final n = name.text;
+              final b = block.text;
+              final w = warden.text;
+              Navigator.of(dialogContext).pop();
+              final result = await appStore.addHostelAsync(
+                name: n,
+                block: b,
+                warden: w,
                 actor: user,
               );
-              Navigator.of(dialogContext).pop();
+              if (context.mounted) {
+                showAppMessage(context, result.message);
+              }
             },
             child: const Text('Save'),
           ),
@@ -97,7 +103,7 @@ class HostelsScreen extends StatelessWidget {
                     const SizedBox(height: 6),
                     KeyValueRow(
                       label: 'Students',
-                      value: '${appStore.studentsOf(hostel.name).length}',
+                      value: '${appStore.studentCountFor(hostel.name)}',
                     ),
                     const SizedBox(height: 6),
                     KeyValueRow(

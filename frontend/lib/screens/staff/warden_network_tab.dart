@@ -233,6 +233,7 @@ class _DataRequestSheetState extends State<_DataRequestSheet> {
   final _reason = TextEditingController();
   DataScope _scope = DataScope.roster;
   int _days = 1;
+  bool _sending = false;
 
   @override
   void dispose() {
@@ -240,7 +241,8 @@ class _DataRequestSheetState extends State<_DataRequestSheet> {
     super.dispose();
   }
 
-  void _send() {
+  Future<void> _send() async {
+    if (_sending) return;
     final reason = _reason.text.trim();
     if (reason.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -248,17 +250,26 @@ class _DataRequestSheetState extends State<_DataRequestSheet> {
       );
       return;
     }
-    appStore.submitDataRequest(
+    setState(() => _sending = true);
+    final result = await appStore.submitDataRequestAsync(
       requester: widget.user,
       targetHostel: widget.hostel.name,
       scope: _scope,
       days: _days,
       reason: reason,
     );
+    if (!mounted) return;
+    setState(() => _sending = false);
+    if (!result.ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(result.message)),
+      );
+      return;
+    }
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
     messenger.showSnackBar(
-      SnackBar(content: Text('Request sent to ${widget.hostel.warden}')),
+      SnackBar(content: Text(result.message)),
     );
   }
 
@@ -325,7 +336,11 @@ class _DataRequestSheetState extends State<_DataRequestSheet> {
                 fill: AppColors.field,
               ),
               const SizedBox(height: 20),
-              PrimaryButton(label: 'Send request', icon: Icons.send, onPressed: _send),
+              PrimaryButton(
+                label: _sending ? 'Sending...' : 'Send request',
+                icon: Icons.send,
+                onPressed: _sending ? null : _send,
+              ),
             ],
           ),
         ),
